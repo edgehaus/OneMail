@@ -8,7 +8,7 @@ A webmail that runs entirely on Cloudflare. Mail sent to `anything@your-domain` 
 - **Temporary addresses**: write any prefix when signing up and it receives mail; after its first message it appears in the temporary address list, where you can add a note, set an expiry or disable it (later mail bounces). Where this mail goes is one global setting: the admin mailbox by default, or a custom mailbox such as Gmail. Admins can turn off "receive at any prefix"; then only temporary addresses you created receive mail
 - **Business-style accounts**: separate accounts for family or teammates; each person signs in, sends and receives, and sees only their own mail. Bulk creation is supported
 - **Full mail features**: compose, reply, forward, drafts, signature, auto-reply, forwarding to an external mailbox; replies default to the address the mail was sent to
-- **Admin console**: overview stats, accounts (disable, storage quota, daily send limit, password reset, sign out everywhere), branding, sending setup, and login / delivery / sending logs; admins also get Settings → Storage for mail retention and a default quota for new accounts (both off by default)
+- **Admin console**: overview stats, accounts (disable, storage quota, daily send limit, password reset, sign out everywhere), receiving rules, sending, forwarding, notifications, storage (mail retention, default quota for new accounts), branding, and login / delivery / sending logs. All site-wide settings live in the admin console; 设置 (Settings) only holds personal ones
 - **Verification codes**: codes are shown right in the message list and in notifications, one click to copy; rule-based, with optional Workers AI assist
 - **New-mail notifications**: Telegram (with an "open mail" button), Webhook (Bark-compatible) and browser notifications; the web app checks for new mail every 30 seconds
 - **Internal mail**: mail between accounts on your domain is delivered directly, without a sending service
@@ -89,7 +89,7 @@ Alternatively, use Cloudflare's own Email Sending, which requires the Workers Pa
 New mail can be pushed to Telegram. This does not go through Email Routing, needs no address verification and does not use your sending quota.
 
 1. In Telegram, open [@BotFather](https://t.me/BotFather), send `/newbot` and copy the token it gives you.
-2. Sign in as admin → 设置 → 通知 (Settings → Notifications), paste the token under Telegram bot and save. Do this on your live https address so Telegram can call back.
+2. Sign in as admin → 管理中心 → 通知服务 (Admin → Notifications), paste the token and save. Do this on your live https address so Telegram can call back.
 3. Each user opens 设置 → 通知 and clicks 绑定 Telegram (Connect Telegram), then taps Start in the bot.
 
 Users can choose whether to include a text preview and whether to push newsletters. Send `/stop` to the bot to disconnect. Note that the preview, if enabled, passes through Telegram's servers.

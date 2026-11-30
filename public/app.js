@@ -608,8 +608,7 @@ function closePage() {
 async function openPage(name) {
   if (name === 'settings/temp' || name === 'admin/temps') name = 'temp';
   if (name === 'admin/addresses') name = 'admin/overview';
-  if (name === 'admin/notify') name = 'settings/notify';
-  if (name === 'admin/storage') name = 'settings/storage';
+  if (name === 'settings/storage') name = 'admin/storage';
   const [base, tab] = name.split('/');
   if (!PAGES[base]) return;
   $('#app').classList.add('paging'); $('#app').classList.remove('menu', 'reading');
@@ -807,32 +806,18 @@ function tgBotForm(r) {
       <li>将返回的 Bot Token 填入上方并保存</li>
     </ol>`;
 }
-function tgPanel(s, r) {
-  const admin = !!r;
+function tgPanel(s) {
   const desc = '新邮件到达时推送至 Telegram';
-  // 管理员看到的机器人信息行
-  const botLine = admin && r.bot ? `<div class="tg-bot">
-      <span class="muted">机器人 @${esc(r.bot)} · 已绑定 ${r.bound} 个账号</span>
-      <button type="button" class="lnk" id="tgChange">更换 Token</button>
-      <button type="button" class="lnk danger" id="tgClear">停用机器人</button>
-    </div>
-    <div class="hidden" id="tgChangeBox">${tgBotForm(r)}</div>` : '';
-  if (!s.tg_bot) {
-    if (!admin) return togglePanel({ id: 'tgUser', title: 'Telegram 通知', on: false, locked: true, body: '', desc: '管理员尚未配置 Telegram 机器人' });
-    return togglePanel({ id: 'tgUser', title: 'Telegram 通知', desc, on: false, body: `
-      <p class="hint">首次使用需配置 Telegram 机器人，全系统只需配置一次。</p>
-      ${tgBotForm(r)}` });
-  }
+  if (!s.tg_bot) return togglePanel({ id: 'tgUser', title: 'Telegram 通知', on: false, locked: true, body: '',
+    desc: state.me.is_admin ? '需先在「管理中心 → 通知服务」配置 Telegram 机器人' : '管理员尚未配置 Telegram 机器人' });
   if (!s.tg_bound) return togglePanel({ id: 'tgUser', title: 'Telegram 通知', desc, on: false, body: `
       <p class="hint">点击「绑定 Telegram」后，在机器人对话中点击「开始」完成绑定。</p>
       <div class="btn-row"><button class="primary" type="button" id="tgBind">绑定 Telegram</button></div>
-      <p class="muted sm hidden" id="tgWait">等待 Telegram 确认，完成后页面将自动刷新。</p>
-      ${botLine}` });
+      <p class="muted sm hidden" id="tgWait">等待 Telegram 确认，完成后页面将自动刷新。</p>` });
   return togglePanel({ id: 'tgUser', tag: 'form', attrs: 'data-sec', title: 'Telegram 通知', desc, on: true, body: `
-      <p class="status-line">${badge('ok', '已绑定')}${admin ? '' : `<span class="muted">机器人 @${esc(s.tg_bot)}</span>`}</p>
+      <p class="status-line">${badge('ok', '已绑定')}<span class="muted">机器人 @${esc(s.tg_bot)}</span></p>
       <label class="check"><input type="checkbox" name="tg_body" ${s.tg_body ? 'checked' : ''}> 推送正文摘要</label>
       <label class="check"><input type="checkbox" name="tg_bulk" ${s.tg_bulk ? 'checked' : ''}> 推送群发及订阅类邮件</label>
-      ${botLine}
       <div class="actions"><button class="primary" type="submit">保存</button><button type="button" id="tgTest">发送测试消息</button></div>` });
 }
 function hookPanel(s) {
@@ -871,9 +856,9 @@ function wireNotify() {
   };
 }
 
-function wireTgBot() {
+function wireTgBot(after) {
   const save = async (token) => {
-    try { const x = await api('/admin/telegram', { method: 'POST', json: { token } }); toast(x.note); pageSettings('notify'); } catch (x) { toast(x.message, 'err'); }
+    try { const x = await api('/admin/telegram', { method: 'POST', json: { token } }); toast(x.note); after(); } catch (x) { toast(x.message, 'err'); }
   };
   const go = () => { const t = $('#tgToken').value.trim(); if (t) save(t); else $('#tgToken').focus(); };
   if ($('#tgSave')) $('#tgSave').onclick = go;
@@ -902,34 +887,6 @@ function fwdStatusPanel(s) {
     <p class="status-line">${line}</p>
     ${btns ? `<div class="actions">${btns}</div>` : ''}
   </section>`;
-}
-
-// ---------- 临时邮箱收件地址(管理中心 → 临时邮箱) ----------
-// r: { catch_all, catch_all_on, domain } —— 就是兜底规则,只投递到管理员邮箱;转发由各邮箱自己的转发设置决定
-function tempTargetPanel(r) {
-  const on = r.catch_all_on !== false;
-  const box = r.catch_all || state.me.address;
-  const dest = esc(box);
-  return `<div class="blk catch-bar" data-target>
-    <div class="cb-text"><strong>任意前缀收信</strong>
-      <span class="muted">${on ? `未创建的 *@${esc(r.domain || '')} 地址均可收信，投递至 ${dest}` : '已停用，仅已创建的临时地址可收信'}</span></div>
-    <label class="switch" title="${on ? '关闭' : '打开'}"><input type="checkbox" data-toggle ${on ? 'checked' : ''}><span class="track"></span></label>
-  </div>`;
-}
-
-function wireTempTarget(bar, r, after) {
-  if (!bar) return;
-  // 开关:马上保存
-  const cb = $('[data-toggle]', bar);
-  cb.onchange = async () => {
-    const on = cb.checked;
-    if (!on && !confirm('停用后，发往未创建地址的邮件将被退回。确认停用？')) { cb.checked = true; return; }
-    try {
-      await api('/admin/routing', { method: 'POST', json: { catch_all_on: on } });
-      toast(on ? '已启用任意前缀收信' : '已停用任意前缀收信，30 秒内生效');
-      if (after) await after();
-    } catch (x) { toast(x.message, 'err'); cb.checked = !on; }
-  };
 }
 
 // ---------- 临时邮箱 ----------
@@ -1018,23 +975,19 @@ function newTempDialog(domain) {
 
 async function pageTemp() {
   const all = state.me.is_admin && state.tempAll;
-  const [{ items, domain, defaults, catch_all_on }, route] = await Promise.all([
-    api('/temp' + (all ? '?all=1' : '')), state.me.is_admin ? api('/admin/routing') : null,
-  ]);
+  const { items, domain, defaults, catch_all_on } = await api('/temp' + (all ? '?all=1' : ''));
   tempDefaults = defaults || null;
   const anyOn = catch_all_on !== false;
-  page.innerHTML = `<div class="pg-col">${head('临时邮箱', route ? '' : !state.me.is_admin ? `可直接使用 <code>任意名称.${esc(state.me.address.split('@')[0])}@${esc(domain)}</code> 收信` : anyOn ? `支持任意前缀 <code>@${esc(domain)}</code> 收信` : '仅已创建的临时地址可收信', `
+  page.innerHTML = `<div class="pg-col">${head('临时邮箱', !state.me.is_admin ? `可直接使用 <code>任意名称.${esc(state.me.address.split('@')[0])}@${esc(domain)}</code> 收信` : anyOn ? `支持任意前缀 <code>@${esc(domain)}</code> 收信` : '仅已创建的临时地址可收信', `
     ${searchBox('tempQ', '搜索地址或备注')}
     ${state.me.is_admin ? `<label class="check"><input type="checkbox" id="tempAll" ${all ? 'checked' : ''}> 所有人的</label>` : ''}
     <button class="primary" id="newTemp">${icon('plus')}新建</button>`)}
-    ${route ? tempTargetPanel(route) : ''}
     ${tempBar(items)}
     ${tempRows(items, all, pageTemp)}
   </div>`;
   wire();
   $('#newTemp').onclick = () => newTempDialog(domain);
   if ($('#tempAll')) $('#tempAll').onchange = (e) => { state.tempAll = e.target.checked; pageTemp(); };
-  if (route) wireTempTarget($('[data-target]', page), route, pageTemp);
   wireList($('.temp-rows', page), { searchEl: $('#tempQ'), sortEl: $('#sortSel', page) });
 }
 
@@ -1076,7 +1029,7 @@ function clientPanel() {
 
 // ---------- 个人设置：分类标签页，和管理中心同一种结构 ----------
 const SETTINGS_TABS = [
-  ['account', '账户', 'user'], ['security', '安全', 'shield'], ['forward', '转发设置', 'forward'], ['storage', '存储设置', 'db', true],
+  ['account', '账户', 'user'], ['security', '安全', 'shield'], ['forward', '转发设置', 'forward'],
   ['autoreply', '自动回复', 'autoreply'], ['notify', '通知', 'bell'], ['client', '客户端', 'devices'],
 ];
 async function pageSettings(tab = 'account') {
@@ -1084,7 +1037,6 @@ async function pageSettings(tab = 'account') {
   const tabs = SETTINGS_TABS.filter((t) => (!t[3] || state.me.is_admin) && (t[0] !== 'client' || state.me.imap) && (t[0] !== 'forward' || state.me.fwd_on));
   if (!tabs.some((t) => t[0] === tab)) tab = 'account';
   const s = await api('/settings');
-  const tg = tab === 'notify' && state.me.is_admin ? await api('/admin/telegram') : null;
   const pct = s.quota_mb ? Math.min(100, (s.used / (s.quota_mb * 1048576)) * 100) : 0;
   const body = {
     account: `
@@ -1128,16 +1080,13 @@ async function pageSettings(tab = 'account') {
       <div class="actions"><button class="primary" type="submit">保存</button></div>
     </form>`,
     client: clientPanel(),
-    notify: tgPanel(s, tg) + hookPanel(s) + browserPanel(),
-    storage: '',
+    notify: tgPanel(s) + hookPanel(s) + browserPanel(),
   }[tab];
   page.innerHTML = `<div class="pg-col">${head('设置')}
   <div class="blk tabs" role="tablist">${tabs.map(([k, t, ic]) => `<a data-stab="${k}" class="${k === tab ? 'on' : ''}">${icon(ic, 'sm')}${t}</a>`).join('')}</div>
   <div class="pg-stack">${body}</div></div>`;
   wire();
-  wireTgBot();
   if (tab === 'notify') wireNotify();
-  if (tab === 'storage') ADMIN.storage($('.pg-stack', page));
   $$('[data-stab]', page).forEach((a) => (a.onclick = () => openPage('settings/' + a.dataset.stab)));
   $$('[data-copy]', page).forEach((b) => (b.onclick = () => copyText(b.dataset.copy)));
   if ($('[data-goto-send]', page)) $('[data-goto-send]', page).onclick = () => openPage('admin/send');
@@ -1209,7 +1158,8 @@ async function pageSettings(tab = 'account') {
 // ---------- 管理中心 ----------
 const ADMIN_TABS = [
   ['overview', '概览', 'chart'], ['users', '账号管理', 'users'], ['brand', '品牌设置', 'palette'],
-  ['receive', '收信规则', 'route'], ['send', '发信设置', 'send'], ['forward', '转发服务', 'forward'], ['imap', 'IMAP 服务', 'devices'], ['logs', '记录', 'history'],
+  ['receive', '收信规则', 'route'], ['send', '发信设置', 'send'], ['forward', '转发服务', 'forward'], ['notify', '通知服务', 'bell'],
+  ['storage', '存储设置', 'db'], ['imap', 'IMAP 服务', 'devices'], ['logs', '记录', 'history'],
 ];
 
 async function pageAdmin(tab = 'overview') {
@@ -1427,8 +1377,11 @@ const ADMIN = {
   },
 
   async receive(el) {
-    const r = await api('/admin/receive');
+    const [r, route] = await Promise.all([api('/admin/receive'), api('/admin/routing')]);
+    const anyOn = route.catch_all_on !== false;
     el.innerHTML = `<div class="narrow-col">
+      ${togglePanel({ id: 'anyPanel', title: '任意前缀收信', on: anyOn, body: '',
+        desc: anyOn ? `未创建的 *@${esc(route.domain || '')} 地址均可收信，投递至 ${esc(route.catch_all || state.me.address)}` : '已关闭，仅已创建的临时地址可收信' })}
       ${togglePanel({ id: 'codePanel', tag: 'form', title: '验证码识别', on: r.code_on,
         desc: '在邮件列表和通知推送中直接显示验证码', body: `
         <label class="check"><input type="checkbox" name="code_ai" ${r.code_ai ? 'checked' : ''} ${r.ai ? '' : 'disabled'}> AI 辅助识别</label>
@@ -1441,6 +1394,13 @@ const ADMIN = {
         <div class="actions"><button class="primary" type="submit">保存</button></div>` })}
     </div>`;
     const save = async (j) => { try { const x = await api('/admin/receive', { method: 'POST', json: j }); toast(x.note); ADMIN.receive(el); return true; } catch (x) { toast(x.message, 'err'); return false; } };
+    const anyCb = $('#anyPanel [data-toggle]');
+    anyCb.onchange = async () => {
+      const on = anyCb.checked;
+      if (!on && !confirm('关闭后，发往未创建地址的邮件将被退回。确认关闭？')) { anyCb.checked = true; return; }
+      try { await api('/admin/routing', { method: 'POST', json: { catch_all_on: on } }); toast(on ? '已开启任意前缀收信' : '已关闭任意前缀收信'); ADMIN.receive(el); }
+      catch (x) { toast(x.message, 'err'); anyCb.checked = !on; }
+    };
     const code = $('#codePanel'), block = $('#blockPanel');
     code.onsubmit = (e) => { e.preventDefault(); save({ code_on: true, code_ai: code.code_ai.checked }); };
     wireToggle(code, { active: r.code_on, off: async () => (confirm('关闭后将不再识别验证码。确认关闭？') ? save({ code_on: false, code_ai: false }) : false) });
@@ -1448,12 +1408,18 @@ const ADMIN = {
     wireToggle(block, { active: !!r.block_from, off: async () => (confirm('关闭后将清空拒收名单。确认关闭？') ? save({ block_from: '' }) : false) });
   },
 
-  async temps(el) {
-    const [route, { items }] = await Promise.all([api('/admin/routing'), api('/temp?all=1')]);
-    $('#pgActions').innerHTML = searchBox('tempQ', '搜索地址、备注或账号');
-    el.innerHTML = `${tempTargetPanel(route)}${tempBar(items)}${tempRows(items, true, () => ADMIN.temps(el))}`;
-    wireTempTarget($('[data-target]', el), route, () => ADMIN.temps(el));
-    wireList($('.temp-rows', el), { searchEl: $('#tempQ'), sortEl: $('#sortSel', el) });
+  async notify(el) {
+    const r = await api('/admin/telegram');
+    el.innerHTML = `<div class="narrow-col">
+      <section class="panel">
+        <h2>Telegram 机器人</h2>
+        ${r.bot ? `<p class="status-line">${badge('ok', '已启用')}<span class="muted">@${esc(r.bot)} · 已绑定 ${r.bound} 个账号</span></p>
+          <div class="hidden" id="tgChangeBox">${tgBotForm(r)}</div>
+          <div class="actions"><button type="button" id="tgChange">更换 Token</button><button type="button" class="danger" id="tgClear">停用机器人</button></div>`
+        : `<p class="hint">配置后，每个账号可在「设置 → 通知」中绑定自己的 Telegram。</p>${tgBotForm(r)}`}
+      </section>
+    </div>`;
+    wireTgBot(() => ADMIN.notify(el));
   },
 
   async brand(el) {
