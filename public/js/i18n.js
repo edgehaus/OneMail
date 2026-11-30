@@ -299,11 +299,15 @@ function tr(node) {
     return;
   }
   if (node.nodeType !== 1) return;
-  if (node.matches(SKIP)) return;
-  for (const a of ATTRS) {
-    const x = node.getAttribute(a);
-    if (x && HAN.test(x)) { const y = t(x); if (y !== x) node.setAttribute(a, y); }
-  }
+  // 提示文字(placeholder、title)是界面的一部分:输入框、邮件区域里的也要翻译;只跳过里面的内容
+  const attrs = (el) => {
+    for (const a of ATTRS) {
+      const x = el.getAttribute(a);
+      if (x && HAN.test(x)) { const y = t(x); if (y !== x) el.setAttribute(a, y); }
+    }
+  };
+  attrs(node);
+  if (node.matches(SKIP)) { node.querySelectorAll('[placeholder],[title],[aria-label]').forEach(attrs); return; }
   for (const c of node.childNodes) tr(c);
 }
 
