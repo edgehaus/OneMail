@@ -29,6 +29,8 @@ export async function tgNotify(env, u, info) {
   const f = info.from || {};
   const who = f.name ? `<b>${h(f.name)}</b> &lt;${h(f.address)}&gt;` : `<b>${h(f.address || '未知发件人')}</b>`;
   const lines = [`📩 ${who}`, `收信：${h(info.rcpt)}`, '', `<b>${h(info.subject || '(无主题)')}</b>`];
+  // 验证码放在最前面，点一下即可复制
+  if (info.code) lines.unshift(`🔑 验证码 <code>${h(info.code)}</code>`, '');
   if (u.tg_body && info.snippet) lines.push(h(info.snippet));
   if (info.attachments) lines.push(`📎 ${info.attachments} 个附件`);
   const payload = {

@@ -631,3 +631,9 @@ label.off input:disabled { color: var(--muted); cursor: not-allowed; }
 .sw-body { display: flex; flex-direction: column; gap: var(--s4); }
 .sw-field.off .sw-line strong { color: var(--muted); }
 .sw-field.off .switch { opacity: .5; cursor: not-allowed; }
+
+/* 验证码:列表里的小标签、读信页的提示条 */
+.code-chip { display: inline-flex; align-self: flex-start; width: fit-content; min-height: 0; align-items: center; gap: 4px; height: auto; margin: 2px 0; padding: 1px var(--s2); border: 1px solid var(--line); border-radius: var(--r); background: var(--accent-soft); color: var(--accent-ink); font-family: var(--mono); font-size: var(--fs-sm); font-weight: 600; letter-spacing: .04em; line-height: var(--lh-xs); cursor: pointer; }
+.code-chip:hover { border-color: var(--accent); }
+.code-chip .ic { width: 12px; height: 12px; }
+.code-bar strong { font-family: var(--mono); font-size: var(--fs-md, 15px); letter-spacing: .06em; color: var(--text); }

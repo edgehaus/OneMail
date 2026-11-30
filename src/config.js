@@ -82,7 +82,10 @@ const USER_COLUMNS = {
   tg_chat: "TEXT NOT NULL DEFAULT ''",          // 绑定的 Telegram 聊天 id
   tg_body: 'INTEGER NOT NULL DEFAULT 1',        // 推送时带正文摘要
   tg_bulk: 'INTEGER NOT NULL DEFAULT 0',        // 群发、通知类邮件也推送
+  hook_url: "TEXT NOT NULL DEFAULT ''",         // Webhook 推送地址(Bark 等)
 };
+// 识别出的验证码
+const MSG_COLUMNS = { code: "TEXT NOT NULL DEFAULT ''" };
 // auto=1:没提前建、第一次收到信时自动登记的地址，跟随兜底(默认)规则
 const ADDR_COLUMNS = { auto: 'INTEGER NOT NULL DEFAULT 0' };
 
@@ -133,7 +136,7 @@ export async function ensureImapSchema(env) {
 async function ensureSchema(env) {
   if (schemaReady) return;
   await env.DB.batch(SCHEMA.map((s) => env.DB.prepare(s)));
-  for (const [table, wanted] of [['users', USER_COLUMNS], ['addresses', ADDR_COLUMNS]]) {
+  for (const [table, wanted] of [['users', USER_COLUMNS], ['addresses', ADDR_COLUMNS], ['messages', MSG_COLUMNS]]) {
     const cols = new Set((await env.DB.prepare(`PRAGMA table_info(${table})`).all()).results.map((c) => c.name));
     for (const [name, def] of Object.entries(wanted)) {
       if (cols.has(name)) continue;
@@ -173,6 +176,9 @@ async function loadConfig(env) {
     fwdOn: s.fwd_on === '1' && !!s.cf_token && !!s.cf_account,
     cfToken: s.cf_token || '',
     cfAccount: s.cf_account || '',
+    codeOn: s.code_off !== '1',                // 验证码识别,默认打开
+    codeAi: s.code_ai === '1',                 // 识别不到时交给 Workers AI,默认关闭
+    blockFrom: s.block_from || '',             // 拒收名单,一行一个地址或域名
   };
   if (cfg.secret) { cached = cfg; cachedAt = Date.now(); } // 设置完成前不缓存，别的实例完成设置后这里能读到
   return cfg;
@@ -198,6 +204,9 @@ export async function withConfig(env) {
     FWD_ON: { value: cfg.fwdOn },
     CF_TOKEN: { value: cfg.cfToken },
     CF_ACCOUNT: { value: cfg.cfAccount },
+    CODE_ON: { value: cfg.codeOn },
+    CODE_AI: { value: cfg.codeAi },
+    BLOCK_FROM: { value: cfg.blockFrom },
   });
 }
 

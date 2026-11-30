@@ -181,6 +181,23 @@ async function boot() {
   await loadList();
   if (h.startsWith('msg/')) openMsg(h.slice(4));
 }
+setInterval(async () => {
+  if (!state.me || $('#app').classList.contains('hidden')) return;
+  const before = lastUnread;
+  const c = await api(withBox('/counts')).catch(() => null);
+  if (!c) return;
+  const now = c.inbox || 0;
+  if (before === null || now <= before) { lastUnread = now; return; }
+  if (state.folder === 'inbox' && !state.q && state.items.length <= 50) await loadList();
+  else loadCounts();
+  if (document.hidden && notifyOn()) {
+    const top = state.folder === 'inbox' ? state.items.find((m) => !m.seen) : null;
+    const nt = new Notification(top ? (top.code ? `验证码 ${top.code}` : top.from_name || top.from_addr) : brandName(), {
+      body: top ? top.subject || '(无主题)' : `${now - before} 封新邮件`, tag: 'onemail',
+    });
+    nt.onclick = () => { window.focus(); if (top) openMsg(top.id); nt.close(); };
+  }
+}, 30000);
 $('#boxSel').onchange = (e) => { state.box = e.target.value; state.rcpt = ''; closeReader(); loadList(); };
 
 // ---------- 列表 ----------
@@ -199,8 +216,10 @@ $('#scrim').onclick = () => $('#app').classList.remove('menu');
 $('#meBtn').onclick = (e) => { e.stopPropagation(); $('#meMenu').classList.toggle('hidden'); };
 document.addEventListener('click', (e) => { if (!e.target.closest('.me-wrap')) $('#meMenu').classList.add('hidden'); });
 
+let lastUnread = null;
 async function loadCounts() {
   const c = await api(withBox('/counts')).catch(() => ({}));
+  lastUnread = c.inbox || 0;
   $('[data-c="inbox"]').textContent = c.inbox || '';
   document.title = c.inbox ? `(${c.inbox}) ${brandName()}` : brandName();
 }
@@ -258,6 +277,7 @@ function renderList() {
         <div class="item-main">
           <div class="item-top"><span class="who">${esc(who)}</span><span class="when">${m.has_attach ? icon('clip', 'sm') : ''}${fmtDate(m.date)}</span></div>
           <div class="subj">${tag}${esc(m.subject || '(无主题)')}</div>
+          ${m.code ? `<button type="button" class="code-chip" data-code="${esc(m.code)}" title="复制验证码">${icon('key', 'sm')}${esc(m.code)}</button>` : ''}
           <div class="snip">${esc(m.snippet)}</div>
         </div>
         ${state.folder === 'drafts' ? '' : `<button class="star-btn ${m.starred ? 'on' : ''}" data-star title="${m.starred ? '取消星标' : '加星标'}" aria-label="星标">${icon('star')}</button>`}</div>`;
@@ -266,6 +286,7 @@ function renderList() {
   $('#moreBtn').classList.toggle('hidden', state.done);
   $$('.item', el).forEach((n) => (n.onclick = () => (state.folder === 'drafts' ? openDraft(n.dataset.id) : openMsg(n.dataset.id))));
   $$('[data-star]', el).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); toggleStar(b.closest('.item').dataset.id); }));
+  $$('[data-code]', el).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); copyText(b.dataset.code); }));
 }
 
 // 列表里直接加星、取消星标，不用点开信
@@ -328,6 +349,7 @@ async function openMsg(id, showImages = false) {
         </div>
       </div>
     </div>
+    ${m.code ? `<div class="notice code-bar">${icon('key')}<span>验证码 <strong>${esc(m.code)}</strong></span><a data-a="copycode">复制</a></div>` : ''}
     ${m.html && hasRemote && !showImages ? `<div class="notice">${icon('imageoff')}<span>已挡住外部图片，它们可能用来追踪你是否读过这封信。</span><a data-a="images">显示图片</a></div>` : ''}
     <div class="r-body" id="rBody"></div>
     ${atts.length ? `<div class="atts">${atts.map((a) => `<a class="att" href="/api/messages/${m.id}/att/${a.i}?dl=1" title="${esc(a.filename)}">${icon('file')}<span class="att-name">${esc(a.filename)}</span><span class="muted">${fmtSize(a.size)}</span></a>`).join('')}</div>` : ''}`;
@@ -362,6 +384,7 @@ async function act(a) {
   try {
     if (a === 'back') return closeReader();
     if (a === 'images') return openMsg(m.id, true);
+    if (a === 'copycode') return copyText(m.code);
     if (a === 'reply' || a === 'replyall' || a === 'forward') return openCompose(a, m);
     if (a === 'star') { await api(`/messages/${m.id}`, { method: 'PATCH', json: { starred: !m.starred } }); toast(m.starred ? '已取消星标' : '已加星标'); await loadList(); return openMsg(m.id); }
     if (a === 'unread') { await api(`/messages/${m.id}`, { method: 'PATCH', json: { seen: false } }); closeReader(); return loadList(); }
@@ -386,10 +409,6 @@ function quote(m) {
 }
 
 function openCompose(kind, m) {
-  if (!state.me.can_send) {
-    toast(state.me.is_admin ? '还没开通发信：到「管理中心 → 发信」填 Resend Key' : '还没开通发信，请联系管理员');
-    return;
-  }
   cf.reset(); $('#fileNames').textContent = ''; $('#sendErr').textContent = '';
   cf.reply_to_id.value = ''; cf.draft_id.value = '';
   const myBox = state.box || state.me.address;
@@ -463,7 +482,8 @@ cf.addEventListener('submit', async (e) => {
     const r = await fetch('/api/send', { method: 'POST', body: fd, headers: { 'X-Mail': '1' } });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || `发送失败 (${r.status})`);
-    dlg.close(); toast('已发送');
+    const miss = j.failed && j.failed.length;
+    dlg.close(); toast(miss ? `已发送，以下地址未送达：${j.failed.join(', ')}` : '已发送', miss ? 'err' : undefined);
     if (state.folder === 'sent' || state.folder === 'drafts') loadList();
   } catch (x) { $('#sendErr').textContent = x.message; }
   finally { btn.disabled = false; btn.lastElementChild.textContent = '发送'; }
@@ -690,6 +710,42 @@ function tgPanel(s, r) {
       ${botLine}
       <div class="actions"><button class="primary" type="submit">保存</button><button type="button" id="tgTest">发送测试消息</button></div>` });
 }
+function hookPanel(s) {
+  return togglePanel({ id: 'hookPanel', tag: 'form', attrs: 'data-sec data-reload="notify"', title: 'Webhook 推送', on: !!s.hook_url,
+    desc: '新邮件到达时推送至 Bark 等服务', body: `
+    <label>推送地址<input name="hook_url" type="url" value="${esc(s.hook_url)}" placeholder="https://api.day.app/你的 Key" required></label>
+    <p class="hint">以 POST 方式发送 JSON，包含 title、body、from、subject、code 等字段。</p>
+    <div class="actions"><button class="primary" type="submit">保存</button>${s.hook_url ? '<button type="button" id="hookTest">发送测试推送</button>' : ''}</div>` });
+}
+// 浏览器通知:开关只存在本机;页面开着(包括在后台)时收到新邮件弹出
+const NOTIFY_KEY = 'om_notify';
+const notifyOn = () => { try { return 'Notification' in window && Notification.permission === 'granted' && localStorage.getItem(NOTIFY_KEY) === '1'; } catch { return false; } };
+const notifySet = (on) => { try { localStorage.setItem(NOTIFY_KEY, on ? '1' : '0'); } catch {} };
+function browserPanel() {
+  if (!('Notification' in window)) return '';
+  const denied = Notification.permission === 'denied';
+  return togglePanel({ id: 'browserPanel', title: '浏览器通知', on: notifyOn(), locked: denied,
+    desc: denied ? '浏览器已禁止本站通知，请在浏览器设置中允许' : '页面打开时，新邮件到达弹出系统通知', body: '' });
+}
+function wireNotify() {
+  if ($('#hookTest')) $('#hookTest').onclick = async (e) => {
+    e.target.disabled = true;
+    try { await api('/hook/test', { method: 'POST' }); toast('已发送测试推送'); } catch (x) { toast(x.message, 'err'); }
+    e.target.disabled = false;
+  };
+  const hp = $('#hookPanel');
+  if (hp) wireToggle(hp, { active: !!hp.hook_url.defaultValue, off: async () => {
+    try { await api('/settings', { method: 'POST', json: { hook_url: '' } }); toast('已关闭 Webhook 推送'); pageSettings('notify'); return true; } catch (x) { toast(x.message, 'err'); return false; }
+  } });
+  const cb = $('#browserPanel [data-toggle]');
+  if (cb) cb.onchange = async () => {
+    if (!cb.checked) { notifySet(false); toast('已关闭浏览器通知'); return; }
+    const p = await Notification.requestPermission();
+    if (p !== 'granted') { cb.checked = false; toast('浏览器未允许通知', 'err'); return; }
+    notifySet(true); toast('已开启浏览器通知');
+  };
+}
+
 function wireTgBot() {
   const save = async (token) => {
     try { const x = await api('/admin/telegram', { method: 'POST', json: { token } }); toast(x.note); pageSettings('notify'); } catch (x) { toast(x.message, 'err'); }
@@ -947,7 +1003,7 @@ async function pageSettings(tab = 'account') {
       <div class="actions"><button class="primary" type="submit">保存</button></div>
     </form>`,
     client: clientPanel(),
-    notify: tgPanel(s, tg),
+    notify: tgPanel(s, tg) + hookPanel(s) + browserPanel(),
     storage: '',
   }[tab];
   page.innerHTML = `<div class="pg-col">${head('设置')}
@@ -955,6 +1011,7 @@ async function pageSettings(tab = 'account') {
   <div class="pg-stack">${body}</div></div>`;
   wire();
   wireTgBot();
+  if (tab === 'notify') wireNotify();
   if (tab === 'storage') ADMIN.storage($('.pg-stack', page));
   $$('[data-stab]', page).forEach((a) => (a.onclick = () => openPage('settings/' + a.dataset.stab)));
   $$('[data-copy]', page).forEach((b) => (b.onclick = () => copyText(b.dataset.copy)));
@@ -1027,7 +1084,7 @@ async function pageSettings(tab = 'account') {
 // ---------- 管理中心 ----------
 const ADMIN_TABS = [
   ['overview', '概览', 'chart'], ['users', '账号管理', 'users'], ['brand', '品牌设置', 'palette'],
-  ['send', '发信设置', 'send'], ['forward', '转发服务', 'forward'], ['imap', 'IMAP 服务', 'devices'], ['logs', '记录', 'history'],
+  ['receive', '收信规则', 'route'], ['send', '发信设置', 'send'], ['forward', '转发服务', 'forward'], ['imap', 'IMAP 服务', 'devices'], ['logs', '记录', 'history'],
 ];
 
 async function pageAdmin(tab = 'overview') {
@@ -1044,7 +1101,7 @@ async function pageAdmin(tab = 'overview') {
 const LOG_KINDS = {
   login: ['ok', '登录成功'], login_fail: ['bad', '登录失败'], deliver: ['ok', '已投递'], reject: ['neutral', '已退回'],
   forward: ['ok', '已转发'], forward_fail: ['bad', '转发失败'], quota: ['warn', '邮箱已满'], autoreply: ['ok', '自动回复'],
-  autoreply_fail: ['bad', '自动回复失败'], tg_fail: ['bad', '推送失败'], send: ['ok', '已发送'], send_fail: ['bad', '发送失败'],
+  autoreply_fail: ['bad', '自动回复失败'], tg_fail: ['bad', '推送失败'], hook_fail: ['bad', '推送失败'], send: ['ok', '已发送'], send_fail: ['bad', '发送失败'],
 };
 
 const ADMIN = {
@@ -1055,7 +1112,7 @@ const ADMIN = {
     const label = (d) => { const t = new Date(Date.now() - d * DAY_MS); return `${t.getMonth() + 1}/${t.getDate()}`; };
     const tile = (k, v, sub = '') => `<div class="blk tile"><div class="muted sm">${k}</div><div class="tile-v">${v}</div>${sub ? `<div class="muted sm">${sub}</div>` : ''}</div>`;
     const alerts = [];
-    if (!o.can_send) alerts.push(`<div class="blk alert">${icon('send')}<span>发信服务未启用，当前仅支持收信。</span><a data-goto="send">前往设置</a></div>`);
+    if (!o.can_send) alerts.push(`<div class="blk alert">${icon('send')}<span>发信服务未启用，目前只能发给本站地址。</span><a data-goto="send">前往设置</a></div>`);
     if (o.fwd_fail_7d) alerts.push(`<div class="blk alert bad">${icon('forward')}<span>最近 7 天有 ${o.fwd_fail_7d} 次转发失败，可能是目标地址未在 Cloudflare 完成验证。</span><a data-goto="logs">查看记录</a></div>`);
     el.innerHTML = `${alerts.join('')}
       <div class="tiles">
@@ -1226,6 +1283,28 @@ const ADMIN = {
       if (!confirm(`删除 ${b.dataset.adel}?`)) return;
       try { await api(`/admin/addresses/${encodeURIComponent(b.dataset.adel)}`, { method: 'DELETE' }); reload(); } catch (x) { toast(x.message, 'err'); }
     }));
+  },
+
+  async receive(el) {
+    const r = await api('/admin/receive');
+    el.innerHTML = `<div class="narrow-col">
+      ${togglePanel({ id: 'codePanel', tag: 'form', title: '验证码识别', on: r.code_on,
+        desc: '在邮件列表和通知推送中直接显示验证码', body: `
+        <label class="check"><input type="checkbox" name="code_ai" ${r.code_ai ? 'checked' : ''} ${r.ai ? '' : 'disabled'}> AI 辅助识别</label>
+        <p class="hint">${r.ai ? '常规格式识别不到时，交给 Cloudflare Workers AI 识别，使用免费额度。' : '需要在 Worker 中绑定 Workers AI（变量名 AI）。'}</p>
+        <div class="actions"><button class="primary" type="submit">保存</button></div>` })}
+      ${togglePanel({ id: 'blockPanel', tag: 'form', title: '拒收名单', on: !!r.block_from,
+        desc: '来自以下地址或域名的邮件将被退回', body: `
+        <label>地址或域名<textarea name="block_from" rows="6" placeholder="spam@example.com&#10;example.net">${esc(r.block_from)}</textarea></label>
+        <p class="hint">每行一个。填域名时同时拒收其子域名。</p>
+        <div class="actions"><button class="primary" type="submit">保存</button></div>` })}
+    </div>`;
+    const save = async (j) => { try { const x = await api('/admin/receive', { method: 'POST', json: j }); toast(x.note); ADMIN.receive(el); return true; } catch (x) { toast(x.message, 'err'); return false; } };
+    const code = $('#codePanel'), block = $('#blockPanel');
+    code.onsubmit = (e) => { e.preventDefault(); save({ code_on: true, code_ai: code.code_ai.checked }); };
+    wireToggle(code, { active: r.code_on, off: async () => (confirm('关闭后将不再识别验证码。确认关闭？') ? save({ code_on: false, code_ai: false }) : false) });
+    block.onsubmit = (e) => { e.preventDefault(); save({ block_from: block.block_from.value }); };
+    wireToggle(block, { active: !!r.block_from, off: async () => (confirm('关闭后将清空拒收名单。确认关闭？') ? save({ block_from: '' }) : false) });
   },
 
   async temps(el) {

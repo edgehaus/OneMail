@@ -1,6 +1,8 @@
 // 收信入库、发信
 import PostalMime from 'postal-mime';
 import { tgNotify, isBulk } from './telegram.js';
+import { extractCode } from './code.js';
+import { hookPush } from './push.js';
 
 const addrList = (v) => (v || []).flatMap((a) => (a.group ? addrList(a.group) : [{ name: a.name || '', address: (a.address || '').toLowerCase() }]));
 
@@ -100,8 +102,8 @@ function catchAll(env, out) {
 // 自动回复：同一个发件人 4 天内只回一次；群发、退信、自动邮件不回
 async function autoReply(env, u, p, sender, rcpt) {
   if (!u.ar_on || (u.ar_until && u.ar_until < Date.now())) return;
-  if (!env.RESEND_API_KEY && !env.EMAIL) return;
   const s = String(sender || '').toLowerCase();
+  if (!env.RESEND_API_KEY && !env.EMAIL && !isLocal(env, s)) return;
   if (!s || s === u.address || /^(no-?reply|mailer-daemon|postmaster|bounce)/i.test(s) || isLocal(env, s) && s === rcpt) return;
   const h = Object.fromEntries((p.headers || []).map((x) => [x.key, String(x.value || '').toLowerCase()]));
   if ((h['auto-submitted'] && h['auto-submitted'] !== 'no') || h['list-id'] || h['list-unsubscribe'] || /bulk|list|junk/.test(h['precedence'] || '')) return;
@@ -111,7 +113,7 @@ async function autoReply(env, u, p, sender, rcpt) {
   await env.DB.prepare('INSERT INTO autoreply_seen (key, at) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET at = excluded.at').bind(key, Date.now()).run();
   const text = u.ar_body || '你好，我暂时不在，回来后会尽快回复你。';
   try {
-    await sendOut(env, {
+    await sendMail(env, {
       from: { email: u.address, name: u.name || '' }, to: [s], cc: [], bcc: [],
       subject: u.ar_subject || `自动回复：${p.subject || ''}`, text, html: textToHtml(text),
       inReplyTo: p.messageId || null, references: p.messageId || null, attachments: [], autoReply: true,
@@ -170,24 +172,43 @@ export async function store(env, mailbox, p, raw, message, opts = {}) {
   const visibleAttach = attach.filter((a) => !(a.inline && a.cid));
   await env.DB.prepare(
     `INSERT INTO messages (id, mailbox, folder, message_id, in_reply_to, refs, envelope_to, from_addr, from_name,
-       to_json, cc_json, reply_to, subject, snippet, attach_json, has_attach, size, seen, starred, date)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+       to_json, cc_json, reply_to, subject, snippet, attach_json, has_attach, size, seen, starred, date, code)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).bind(
     id, mailbox, opts.folder || 'inbox', p.messageId || null, p.inReplyTo || null, p.references || null,
     message.to ? message.to.toLowerCase() : null, (from.address || '').toLowerCase(), from.name || '',
     JSON.stringify(addrList(p.to)), JSON.stringify(addrList(p.cc)), p.replyTo?.[0]?.address || null,
     p.subject || '', snippetOf(p.text, p.html), JSON.stringify(attach), visibleAttach.length ? 1 : 0,
-    message.rawSize || raw.byteLength, opts.seen ? 1 : 0, opts.starred ? 1 : 0, opts.date || Date.now()
+    message.rawSize || raw.byteLength, opts.seen ? 1 : 0, opts.starred ? 1 : 0, opts.date || Date.now(), opts.code || ''
   ).run();
   return id;
 }
 
-// Email Routing 的 email() 入口
+// 拒收名单:一行一个,完整地址或域名(域名也匹配子域名)
+export function blocked(list, addr) {
+  const a = String(addr || '').toLowerCase();
+  const d = a.split('@')[1] || '';
+  if (!d) return false;
+  return String(list || '').split(/[\s,;]+/).map((x) => x.trim().toLowerCase().replace(/^@/, '')).filter(Boolean)
+    .some((x) => (x.includes('@') ? x === a : d === x || d.endsWith('.' + x)));
+}
+
+// Email Routing 的 email() 入口;站内信(deliverLocal)也走这里,那时 message 没有 forward()
 export async function receive(message, env) {
   const rcpt = localPart(message.to);
   const domains = domainsOf(env);
   if (domains.length && !domains.includes(rcpt.split('@')[1])) {
     message.setReject('Domain not handled');
+    return;
+  }
+  let p = null;
+  const parse = async () => {
+    if (!p) { const raw = await new Response(message.raw).arrayBuffer(); p = { raw, mail: await PostalMime.parse(raw) }; }
+    return p;
+  };
+  if (env.BLOCK_FROM && (blocked(env.BLOCK_FROM, message.from) || blocked(env.BLOCK_FROM, (await parse()).mail.from?.address))) {
+    await addLog(env, 'reject', message.from, rcpt, '拒收名单');
+    message.setReject('Blocked');
     return;
   }
   const r = await route(env, rcpt);
@@ -222,6 +243,12 @@ export async function receive(message, env) {
   const viaSend = [];
   for (const [to, mode] of r.forwards) {
     if (mode === 'send' && env.RESEND_API_KEY) { viaSend.push(to); continue; }
+    // 站内信没有 Cloudflare 原样转发,改用发信服务(目标地址已验证,Cloudflare Email Sending 也能发)
+    if (!message.forward) {
+      if (env.RESEND_API_KEY || env.EMAIL) viaSend.push(to);
+      else await addLog(env, 'forward_fail', message.from, rcpt, `转发到 ${to} 失败：站内信需要发信服务才能转发`);
+      continue;
+    }
     try {
       await message.forward(to);
       await addLog(env, 'forward', message.from, rcpt, `转发到 ${to}`);
@@ -232,23 +259,30 @@ export async function receive(message, env) {
 
   const keep = users.filter((u) => u.keep);
   if (!keep.length && !viaSend.length) return;
-  const raw = await new Response(message.raw).arrayBuffer();
-  const p = await PostalMime.parse(raw);
-  for (const to of viaSend) await forwardViaSend(env, p, message, rcpt, to);
+  const { raw, mail } = await parse();
+  for (const to of viaSend) await forwardViaSend(env, mail, message, rcpt, to);
   if (!keep.length) return;
-  const from = p.from?.address ? p.from : { address: message.from, name: '' };
-  const snippet = snippetOf(p.text, p.html);
-  const nAtt = (p.attachments || []).filter((a) => !(a.disposition === 'inline' && a.contentId)).length;
+  const from = mail.from?.address ? mail.from : { address: message.from, name: '' };
+  const snippet = snippetOf(mail.text, mail.html);
+  const nAtt = (mail.attachments || []).filter((a) => !(a.disposition === 'inline' && a.contentId)).length;
+  const code = await extractCode(env, mail);
+  const bulk = isBulk(mail);
   for (const u of keep) {
-    const id = await store(env, u.address, p, raw, message);
-    // Telegram 推送：绑定了才推；默认不推群发、通知类邮件
-    if (u.tg_chat && env.TG_TOKEN && (u.tg_bulk || !isBulk(p))) {
-      try { await tgNotify(env, u, { from, subject: p.subject, snippet, attachments: nAtt, rcpt, id }); }
+    const id = await store(env, u.address, mail, raw, message, { code });
+    const info = { from, subject: mail.subject, snippet, attachments: nAtt, rcpt, id, code };
+    // 推送：默认不推群发、通知类邮件;带验证码的一律推
+    if (bulk && !code && !u.tg_bulk) continue;
+    if (u.tg_chat && env.TG_TOKEN) {
+      try { await tgNotify(env, u, info); }
       catch (e) { await addLog(env, 'tg_fail', message.from, u.address, `Telegram 推送失败：${e.message}`); }
+    }
+    if (u.hook_url) {
+      try { await hookPush(env, u, info); }
+      catch (e) { await addLog(env, 'hook_fail', message.from, u.address, `Webhook 推送失败：${e.message}`); }
     }
   }
   await addLog(env, 'deliver', message.from, rcpt, keep.map((u) => u.address).join(', ') + (r.via !== 'user' ? `(${r.via})` : ''));
-  for (const u of users) if (u.ar_on) await autoReply(env, u, p, p.from?.address || message.from, rcpt);
+  for (const u of users) if (u.ar_on) await autoReply(env, u, mail, mail.from?.address || message.from, rcpt);
 }
 
 const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -261,14 +295,84 @@ function b64(bytes) {
   return btoa(s);
 }
 
+// ---------- 站内信：收件人全是本站地址时直接投递，不经过发信服务 ----------
+const te = new TextEncoder();
+const oneLine = (v) => String(v || '').replace(/[\r\n]+/g, ' ');
+const encWord = (v) => (/^[\x20-\x7e]*$/.test(v) ? v : `=?UTF-8?B?${b64(te.encode(v))}?=`);
+const wrap76 = (s) => s.replace(/.{1,76}/g, '$&\r\n');
+
+function extraHeaders(m) {
+  const h = {};
+  if (m.inReplyTo) h['In-Reply-To'] = m.inReplyTo;
+  if (m.references) h['References'] = m.references;
+  if (m.autoReply) h['Auto-Submitted'] = 'auto-replied';
+  for (const [k, v] of Object.entries(m.headers || {})) if (v) h[k] = v;
+  return h;
+}
+
+// 拼一封标准 MIME 邮件(收件人看到的和外部发来的信一样，也能下载原始邮件)
+export function buildMime(m, messageId) {
+  const nl = '\r\n';
+  const name = oneLine(m.from.name);
+  const head = [
+    `From: ${name ? `${encWord(name)} <${m.from.email}>` : m.from.email}`,
+    `To: ${m.to.join(', ')}`,
+    ...(m.cc.length ? [`Cc: ${m.cc.join(', ')}`] : []),
+    ...(m.replyTo ? [`Reply-To: ${oneLine(m.replyTo)}`] : []),
+    `Subject: ${encWord(oneLine(m.subject))}`,
+    `Date: ${new Date().toUTCString().replace('GMT', '+0000')}`,
+    `Message-ID: ${messageId}`,
+    ...Object.entries(extraHeaders(m)).map(([k, v]) => `${k}: ${oneLine(v)}`),
+    'MIME-Version: 1.0',
+  ];
+  const part = (type, str) => `Content-Type: ${type}; charset=utf-8${nl}Content-Transfer-Encoding: base64${nl}${nl}${wrap76(b64(te.encode(str || '')))}`;
+  const rnd = () => '=_om_' + crypto.randomUUID().replace(/-/g, '');
+  let body;
+  if (m.html) {
+    const b = rnd();
+    body = `Content-Type: multipart/alternative; boundary="${b}"${nl}${nl}--${b}${nl}${part('text/plain', m.text)}--${b}${nl}${part('text/html', m.html)}--${b}--${nl}`;
+  } else body = part('text/plain', m.text);
+  if (m.attachments.length) {
+    const b = rnd();
+    const atts = m.attachments.map((a) => {
+      const fn = encWord(oneLine(a.filename).replace(/"/g, ''));
+      return `--${b}${nl}Content-Type: ${oneLine(a.type) || 'application/octet-stream'}; name="${fn}"${nl}Content-Disposition: attachment; filename="${fn}"${nl}Content-Transfer-Encoding: base64${nl}${nl}${wrap76(b64(a.bytes))}`;
+    });
+    body = `Content-Type: multipart/mixed; boundary="${b}"${nl}${nl}--${b}${nl}${body}${atts.join('')}--${b}--${nl}`;
+  }
+  return head.join(nl) + nl + body;
+}
+
+// 投递给本站地址;返回 { id: Message-ID, failed: [退回的地址] }
+export async function deliverLocal(env, m) {
+  const id = `<${crypto.randomUUID()}@${m.from.email.split('@')[1]}>`;
+  const raw = te.encode(buildMime(m, id));
+  const failed = [];
+  for (const to of [...new Set([...m.to, ...m.cc, ...m.bcc].map((a) => a.toLowerCase()))]) {
+    let rej = null;
+    await receive({ from: m.from.email, to, raw, rawSize: raw.byteLength, setReject: (r) => { rej = r; } }, env);
+    if (rej) failed.push(to);
+  }
+  return { id, failed };
+}
+
+export const allLocal = (env, list) => list.length > 0 && list.every((a) => isLocal(env, a));
+
+// 发信统一入口:全是本站地址就站内投递，否则交给发信服务。返回 { id, failed }
+export async function sendMail(env, m) {
+  const all = [...m.to, ...m.cc, ...m.bcc];
+  if (allLocal(env, all)) {
+    const r = await deliverLocal(env, m);
+    if (r.failed.length === new Set(all.map((a) => a.toLowerCase())).size) throw new Error(`收件地址不存在或已停用：${r.failed.join(', ')}`);
+    return r;
+  }
+  return { id: await sendOut(env, m), failed: [] };
+}
+
 // 发信：设了 RESEND_API_KEY 走 Resend，否则走 Cloudflare Email Sending
 // m: { from:{email,name}, to[], cc[], bcc[], subject, text, html, inReplyTo, references, attachments:[{filename,type,bytes}] }
 export async function sendOut(env, m) {
-  const headers = {};
-  if (m.inReplyTo) headers['In-Reply-To'] = m.inReplyTo;
-  if (m.references) headers['References'] = m.references;
-  if (m.autoReply) headers['Auto-Submitted'] = 'auto-replied';
-  for (const [k, v] of Object.entries(m.headers || {})) if (v) headers[k] = v;
+  const headers = extraHeaders(m);
 
   if (env.RESEND_API_KEY) {
     const r = await fetch('https://api.resend.com/emails', {

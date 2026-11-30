@@ -2,7 +2,7 @@ import {
   hashPassword, verifyPassword, makeSessionCookie, clearCookie, getSessionUser,
   checkLocked, recordFail, clearFail,
 } from './auth.js';
-import { receive, sendOut, snippetOf, textToHtml, addLog } from './mail.js';
+import { receive, sendMail, allLocal, snippetOf, textToHtml, addLog } from './mail.js';
 import { extra, fromAddresses, brandRoutes } from './routes.js';
 import { withConfig, isConfigured, runSetup, getSetting, saveSetting } from './config.js';
 import { tgWebhook } from './telegram.js';
@@ -154,7 +154,7 @@ async function api(request, env, url) {
     if (rcpt) { args.push(rcpt); where += ` AND envelope_to = ?${args.length}`; }
     if (before) { args.push(before); where += ` AND date < ?${args.length}`; }
     const r = await env.DB.prepare(
-      `SELECT id, folder, from_addr, from_name, to_json, envelope_to, subject, snippet, has_attach, seen, starred, date
+      `SELECT id, folder, from_addr, from_name, to_json, envelope_to, subject, snippet, has_attach, seen, starred, date, code
        FROM messages WHERE ${where} ORDER BY date DESC LIMIT 50`
     ).bind(...args).all();
     return json({ items: r.results.map((x) => ({ ...x, to: JSON.parse(x.to_json), to_json: undefined })) });
@@ -248,6 +248,8 @@ async function api(request, env, url) {
     const bad = all.find((a) => !EMAIL_RE.test(a));
     if (bad) return err(`地址格式无效：${bad}`);
     if (all.length > 50) return err('收件人最多 50 个');
+    // 收件人全是本站地址时站内投递，不需要发信服务
+    if (!allLocal(env, all) && !env.RESEND_API_KEY && !env.EMAIL) return err('发信服务未启用，目前只能发给本站地址');
     const subject = String(fd.get('subject') || '').slice(0, 500);
     const text = String(fd.get('text') || '');
     const files = fd.getAll('files').filter((f) => f && typeof f === 'object' && f.size > 0);
@@ -287,12 +289,12 @@ async function api(request, env, url) {
     }
     const fromUser = await env.DB.prepare('SELECT name FROM users WHERE address = ?').bind(fromAddr).first();
     const html = textToHtml(text);
-    let outId;
+    let outId, failed = [];
     try {
-      outId = await sendOut(env, {
+      ({ id: outId, failed } = await sendMail(env, {
         from: { email: fromAddr, name: fromUser?.name || '' },
         to, cc, bcc, subject, text, html, inReplyTo, references, attachments,
-      });
+      }));
     } catch (e) {
       console.error('send failed', e.code, e.message);
       await addLog(env, 'send_fail', fromAddr, all.join(', '), e.message);
@@ -324,7 +326,7 @@ async function api(request, env, url) {
       JSON.stringify([...cc, ...bcc].map((address) => ({ name: '', address }))),
       subject, snippetOf(text, ''), JSON.stringify(attach), attach.length ? 1 : 0, total, Date.now()
     ).run();
-    return json({ ok: true, id });
+    return json({ ok: true, id, failed });
   }
 
   if (path === '/password' && method === 'POST') {

@@ -9,6 +9,10 @@ A webmail that runs entirely on Cloudflare. Mail sent to `anything@your-domain` 
 - **Business-style accounts**: separate accounts for family or teammates; each person signs in, sends and receives, and sees only their own mail. Bulk creation is supported
 - **Full mail features**: compose, reply, forward, drafts, signature, auto-reply, forwarding to an external mailbox; replies default to the address the mail was sent to
 - **Admin console**: overview stats, accounts (disable, storage quota, daily send limit, password reset, sign out everywhere), branding, sending setup, and login / delivery / sending logs; admins also get Settings → Storage for mail retention and a default quota for new accounts (both off by default)
+- **Verification codes**: codes are shown right in the message list and in notifications, one click to copy; rule-based, with optional Workers AI assist
+- **New-mail notifications**: Telegram (with an "open mail" button), Webhook (Bark-compatible) and browser notifications; the web app checks for new mail every 30 seconds
+- **Internal mail**: mail between accounts on your domain is delivered directly, without a sending service
+- **Block list**: mail from listed addresses or domains is rejected
 - Remote images are blocked by default (anti-tracking), HTML mail is rendered in a sandbox, and trash is emptied after 30 days
 - `name+anything@domain` goes to the same mailbox
 
@@ -68,7 +72,7 @@ To skip verification, switch the forwarding method to **经发信服务转发 (v
 
 ## Enable sending
 
-Receiving works without this. To send mail, use Resend's free tier (100 emails/day, 3,000/month):
+Receiving works without this, and accounts on your domain can already mail each other (delivered internally). To send to external addresses, use Resend's free tier (100 emails/day, 3,000/month):
 
 1. Sign up for free at [resend.com](https://resend.com) and add your domain under **Domains**. Choose the automatic Cloudflare setup to have the DNS records added for you, then wait until the status is **Verified**.
 2. Under **API Keys**, create a key (**Sending access** is enough) and copy it.
@@ -89,6 +93,13 @@ New mail can be pushed to Telegram. This does not go through Email Routing, need
 3. Each user opens 设置 → 通知 and clicks 绑定 Telegram (Connect Telegram), then taps Start in the bot.
 
 Users can choose whether to include a text preview and whether to push newsletters. Send `/stop` to the bot to disconnect. Note that the preview, if enabled, passes through Telegram's servers.
+
+## Verification codes, Webhook, block list
+
+- **Verification codes**: on by default. Under 管理中心 → 收信规则 (Admin → Receiving rules) you can turn it off or enable AI assist: when the rules find nothing but the mail mentions a code, it goes to Cloudflare Workers AI (the `[ai]` binding, already in the one-click config). An AI answer is used only if it appears verbatim in the mail. About 1–2 Neurons per mail; the free tier is 10,000 Neurons a day.
+- **Webhook**: each user sets a URL under 设置 → 通知 (Settings → Notifications). New mail is POSTed as JSON (`title`, `body`, `from`, `subject`, `code`, `url`, ...). For Bark, use `https://api.day.app/YOUR_KEY`; codes are auto-copied.
+- **Browser notifications**: turn on under 设置 → 通知; applies to the current browser while the page is open (background tabs included).
+- **Block list**: 管理中心 → 收信规则, one address or domain per line; a domain also matches its subdomains.
 
 ## Using Foxmail / Outlook
 

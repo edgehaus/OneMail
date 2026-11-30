@@ -2,6 +2,7 @@
 import { hashPassword } from './auth.js';
 import { saveSetting, getSetting } from './config.js';
 import { snippetOf, sendOut, subOwner } from './mail.js';
+import { hookPush } from './push.js';
 import { tgCall, tgLink } from './telegram.js';
 import { checkToken, addDest, destStatus, destStatuses, resendDest } from './cfapi.js';
 
@@ -141,7 +142,7 @@ export async function extra(path, method, request, env, user, url) {
       name: u.name, signature: u.signature, fwd_to: u.fwd_to, fwd_keep: !!u.fwd_keep, fwd_mode: u.fwd_mode || 'cf',
       ar_on: !!u.ar_on, ar_subject: u.ar_subject, ar_body: u.ar_body, ar_until: u.ar_until,
       quota_mb: u.quota_mb, used, send_limit: u.send_limit, sent_24h: sent,
-      tg_bot: env.TG_TOKEN ? env.TG_BOT : '', tg_bound: !!u.tg_chat, tg_body: !!u.tg_body, tg_bulk: !!u.tg_bulk,
+      tg_bot: env.TG_TOKEN ? env.TG_BOT : '', tg_bound: !!u.tg_chat, tg_body: !!u.tg_body, tg_bulk: !!u.tg_bulk, hook_url: u.hook_url || '',
       fwd_status: await fwdStatus(env, u),
       fwd_verify: await verifyOf(env, u),
     });
@@ -165,8 +166,23 @@ export async function extra(path, method, request, env, user, url) {
     if ('ar_until' in b) put('ar_until', Number(b.ar_until) || 0);
     if ('tg_body' in b) put('tg_body', b.tg_body ? 1 : 0);
     if ('tg_bulk' in b) put('tg_bulk', b.tg_bulk ? 1 : 0);
+    if ('hook_url' in b) {
+      const h = String(b.hook_url || '').trim();
+      if (h && (!/^https?:\/\/[^\s]+$/i.test(h) || h.length > 500)) return err('Webhook 地址无效，需以 http:// 或 https:// 开头');
+      put('hook_url', h);
+    }
     if (!sets.length) return json({ ok: true });
     await env.DB.prepare(`UPDATE users SET ${sets.join(', ')} WHERE id = ?`).bind(...args, user.id).run();
+    return json({ ok: true });
+  }
+
+  // Webhook 测试推送
+  if (path === '/hook/test' && method === 'POST') {
+    const u = await env.DB.prepare('SELECT address, hook_url FROM users WHERE id = ?').bind(user.id).first();
+    if (!u.hook_url) return err('请先保存 Webhook 地址');
+    try {
+      await hookPush(env, u, { from: { name: 'OneMail', address: u.address }, subject: '测试推送', snippet: '收到这条消息说明 Webhook 推送正常', rcpt: u.address, code: '123456' });
+    } catch (e) { return err(`推送失败：${e.message}`); }
     return json({ ok: true });
   }
 
@@ -531,6 +547,27 @@ export async function extra(path, method, request, env, user, url) {
     return json({ ok: true, note: `转发服务已开启（${acc.name || acc.id}）` });
   }
 
+  // ---------- 收信规则：验证码识别、拒收名单 ----------
+  if (path === '/admin/receive' && method === 'GET') {
+    return json({ code_on: !!env.CODE_ON, code_ai: !!env.CODE_AI, ai: !!env.AI, block_from: env.BLOCK_FROM || '' });
+  }
+  if (path === '/admin/receive' && method === 'POST') {
+    const b = await body(request);
+    if ('code_on' in b) await saveSetting(env, 'code_off', b.code_on ? null : '1');
+    if ('code_ai' in b) {
+      if (b.code_ai && !env.AI) return err('未绑定 Workers AI');
+      await saveSetting(env, 'code_ai', b.code_ai ? '1' : null);
+    }
+    if ('block_from' in b) {
+      const list = String(b.block_from || '').split(/[\s,;]+/).map((x) => x.trim().toLowerCase()).filter(Boolean);
+      const bad = list.find((x) => !/^@?[^\s@]+(@[^\s@]+)?\.[a-z0-9-]{2,}$/i.test(x));
+      if (bad) return err(`格式无效：${bad}`);
+      if (list.length > 500) return err('最多 500 条');
+      await saveSetting(env, 'block_from', [...new Set(list)].join('\n') || null);
+    }
+    return json({ ok: true, note: '已保存' });
+  }
+
   // ---------- 收信规则：发到不存在地址的信 ----------
   if (path === '/admin/routing' && method === 'GET') {
     return json({ catch_all_on: !!env.CATCH_ALL_ON, catch_all: env.CATCH_ALL || '', locked: !!env.CATCH_ALL_LOCKED, domain: domainsOf(env)[0] || '' });
@@ -574,7 +611,7 @@ export async function extra(path, method, request, env, user, url) {
   if (path === '/admin/logs' && method === 'GET') {
     const kinds = {
       login: ['login', 'login_fail'],
-      mail: ['deliver', 'reject', 'forward', 'forward_fail', 'quota', 'autoreply', 'autoreply_fail', 'tg_fail'],
+      mail: ['deliver', 'reject', 'forward', 'forward_fail', 'quota', 'autoreply', 'autoreply_fail', 'tg_fail', 'hook_fail'],
       send: ['send', 'send_fail'],
     }[url.searchParams.get('type')] || ['login', 'login_fail'];
     const q = lower(url.searchParams.get('q'));
