@@ -63,7 +63,7 @@
 
 - **收信**:Email Routing 把整个域名的信交给 Worker 的 `email()`。用 postal-mime 解析后,信件信息存在 D1,正文、附件和原始 .eml 存在 R2。
   地址有对应账号就进那个账号;没有就进管理员邮箱(首次设置时的管理员地址)。
-- **网页**:`public/` 下的单页应用。登录用 HttpOnly cookie;所有修改类请求必须带 `X-Mail: 1` 头(防 CSRF);同一 IP 或账号连续输错 5 次密码锁 15 分钟。
+- **网页**:`public/` 下的单页应用,不需要构建。`public/js/` 按功能分成浏览器原生模块:`core`(工具、接口、状态)、`ui`(通用组件)、`list` / `reader` / `compose`(收件箱)、`temp`、`settings`、`notify`、`admin`,入口是 `app.js`。登录用 HttpOnly cookie;所有修改类请求必须带 `X-Mail: 1` 头(防 CSRF);同一 IP 或账号连续输错 5 次密码锁 15 分钟。
 - **地址**:`addresses` 表存临时地址、别名、群组;`logs` 表存登录、投递、转发、发信记录(保留 90 天)。表和新增的列在程序第一次运行时自动建好,老数据库会自动升级。
 - **配置**:首次设置时写进 D1 的 `settings` 表(域名、兜底邮箱、会话密钥、Resend Key)。也可以用 vars / secret 覆盖:`DOMAINS`(逗号分隔)、`CATCH_ALL`、`SESSION_SECRET`、`RESEND_API_KEY`。
 - **IMAP(预览，尚未发布)**:为后续的 IMAP 网关预留了接口。`imap-bridge/` 是独立部署的 Node 网关，处理 IMAP 协议，通过 `/api/gw/*` 接口(网关密钥 + 用户登录令牌)读写 D1/R2,自己不存信。`messages.uid` 列由触发器分配，给 IMAP 当 UID 用。
