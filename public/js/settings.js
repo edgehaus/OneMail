@@ -1,5 +1,5 @@
 // OneMail · 个人设置
-import { isEn, setLang } from './i18n.js';
+import { isEn, lang, setLang } from './i18n.js';
 import { $, $$, DAY_MS, api, copyText, esc, fmtDay, fmtSize, icon, page, state, toast } from './core.js';
 import { browserPanel, fwdStatusPanel, hookPanel, tgPanel, wireNotify } from './notify.js';
 import { clientPanel } from './temp.js';
@@ -26,18 +26,12 @@ async function pageSettings(tab = 'account') {
         <div><div class="muted sm">最近 24 小时发信</div><div class="big">${s.sent_24h}<span class="muted"> / ${s.send_limit ? s.send_limit + ' 封' : '不限'}</span></div></div>
       </div>
     </section>
-    <section class="panel">
-      <h2>语言</h2>
-      <div class="seg" role="radiogroup">
-        <label><input type="radio" name="ui_lang" value="zh" ${isEn ? '' : 'checked'}><span>中文</span></label>
-        <label><input type="radio" name="ui_lang" value="en" ${isEn ? 'checked' : ''}><span>English</span></label>
-      </div>
-    </section>
     <form class="panel" data-sec>
       <h2>个人资料</h2>
       <label>邮箱地址<input value="${esc(state.me.address)}" disabled></label>
       <label>显示名称<input name="name" value="${esc(s.name)}" maxlength="80"></label>
       <label>签名<textarea name="signature" rows="4">${esc(s.signature)}</textarea></label>
+      <label>语言<select name="ui_lang"><option value="zh" ${isEn ? '' : 'selected'}>中文</option><option value="en" ${isEn ? 'selected' : ''}>English</option></select></label>
       <div class="actions"><button class="primary" type="submit">保存</button></div>
     </form>`,
     security: `
@@ -72,7 +66,6 @@ async function pageSettings(tab = 'account') {
   <div class="pg-stack">${body}</div></div>`;
   wire();
   if (tab === 'notify') wireNotify();
-  $$('input[name=ui_lang]', page).forEach((r) => (r.onchange = () => setLang(r.value)));
   $$('[data-stab]', page).forEach((a) => (a.onclick = () => openPage('settings/' + a.dataset.stab)));
   $$('[data-copy]', page).forEach((b) => (b.onclick = () => copyText(b.dataset.copy)));
   if ($('[data-goto-send]', page)) $('[data-goto-send]', page).onclick = () => openPage('admin/send');
@@ -125,12 +118,16 @@ async function pageSettings(tab = 'account') {
     e.preventDefault();
     const f = new FormData(form), j = {};
     for (const el of form.elements) {
-      if (!el.name) continue;
+      if (!el.name || el.name === 'ui_lang') continue; // 语言只存在本机
       if (el.type === 'checkbox') j[el.name] = el.checked;
       else if (el.name === 'ar_until') j.ar_until = el.value ? new Date(el.value + 'T00:00:00').getTime() + DAY_MS : 0;
       else j[el.name] = f.get(el.name);
     }
-    try { await api('/settings', { method: 'POST', json: j }); state.me = await api('/me'); toast('已保存'); if (form.dataset.reload) pageSettings(form.dataset.reload); } catch (x) { toast(x.message, 'err'); }
+    try {
+      await api('/settings', { method: 'POST', json: j }); state.me = await api('/me');
+      if (form.ui_lang && form.ui_lang.value !== lang) { setLang(form.ui_lang.value); return; }
+      toast('已保存'); if (form.dataset.reload) pageSettings(form.dataset.reload);
+    } catch (x) { toast(x.message, 'err'); }
   }));
   if ($('#pwForm2')) $('#pwForm2').onsubmit = async (e) => {
     e.preventDefault();
