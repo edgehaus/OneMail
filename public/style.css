@@ -710,12 +710,6 @@ label.off input:disabled { color: var(--muted); cursor: not-allowed; }
 .tbl th.sorted::after { content: " ↓"; color: var(--accent-ink); }
 .tbl th.sorted[data-dir="asc"]::after { content: " ↑"; }
 
-/* ---------- 深色导航栏(品牌设置) ---------- */
-.app.nav-dark .topbar, .app.nav-dark .side { --text: #f1f2f4; --text-2: #c9ccd1; --muted: #9aa0a8; --hover: #2c3038; --selected: #353a44; --line: #3a3f48; --line-soft: #2b2f36; background: #1d2026; color: var(--text); border-color: #2b2f36; }
-.app.nav-dark .top-search input { background: #2a2e35; border-color: transparent; color: var(--text); }
-.app.nav-dark .top-search input::placeholder { color: var(--muted); }
-.app.nav-dark #boxSel { background: #2a2e35; border-color: #3a3f48; color: var(--text); }
-.app.nav-dark .side nav a.on::before { background: #62abf5; }
 .list-head strong, .list-total { white-space: nowrap; flex: none; }
 .list-head .rcpt-sel { min-width: 0; flex: 0 1 auto; }
 @media (max-width: 1100px) { .view-btn { display: none; } }

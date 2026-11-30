@@ -72,7 +72,7 @@ export async function brandRoutes(path, method, env, url) {
   if (path === '/brand' && method === 'GET') {
     const name = (await getSetting(env, 'brand_name')) || 'OneMail';
     const ver = await getSetting(env, 'brand_logo_ver');
-    return json({ name, logo: ver ? `/api/brand/logo?v=${ver}` : '', nav: (await getSetting(env, 'brand_nav')) || '' });
+    return json({ name, logo: ver ? `/api/brand/logo?v=${ver}` : '' });
   }
   if (path === '/brand/logo' && method === 'GET') {
     const obj = await env.BUCKET.get('brand/logo');
@@ -595,10 +595,6 @@ export async function extra(path, method, request, env, user, url) {
   // ---------- 品牌 ----------
   if (path === '/admin/brand' && method === 'POST') {
     const b = await body(request);
-    if ('nav' in b) {
-      await saveSetting(env, 'brand_nav', b.nav === 'dark' ? 'dark' : null);
-      return json({ ok: true });
-    }
     const name = clean(b.name, 40);
     await saveSetting(env, 'brand_name', name || null);
     return json({ ok: true });

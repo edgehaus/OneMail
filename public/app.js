@@ -90,7 +90,6 @@ function applyBrand(b) {
   const link = document.querySelector('link[rel=icon]');
   if (link) link.href = b.logo || DEFAULT_ICON;
   document.title = name;
-  $('#app').classList.toggle('nav-dark', b.nav === 'dark');
 }
 const brandName = () => (state.brand && state.brand.name) || 'OneMail';
 
@@ -1467,13 +1466,6 @@ const ADMIN = {
         <div class="actions"><button class="primary" type="submit">保存</button></div>
       </form>
       <section class="panel">
-        <h2>导航栏</h2>
-        <div class="seg" role="radiogroup">
-          <label><input type="radio" name="nav" value="" ${b.nav !== 'dark' ? 'checked' : ''}><span>浅色</span></label>
-          <label><input type="radio" name="nav" value="dark" ${b.nav === 'dark' ? 'checked' : ''}><span>深色</span></label>
-        </div>
-      </section>
-      <section class="panel">
         <h2>Logo</h2>
         <div class="logo-edit">
           <span class="logo logo-lg ${b.logo ? 'has-img' : ''}">${b.logo ? `<img src="${esc(b.logo)}" alt="">` : DEFAULT_LOGO}</span>
@@ -1492,9 +1484,6 @@ const ADMIN = {
       e.preventDefault();
       try { await api('/admin/brand', { method: 'POST', json: { name: e.target.name.value.trim() } }); toast('已保存'); await refresh(); } catch (x) { toast(x.message, 'err'); }
     };
-    $$('input[name=nav]', el).forEach((r) => (r.onchange = async () => {
-      try { await api('/admin/brand', { method: 'POST', json: { nav: r.value } }); toast('已保存'); await refresh(); } catch (x) { toast(x.message, 'err'); }
-    }));
     $('#logoFile').onchange = async (e) => {
       const f = e.target.files[0]; if (!f) return;
       const fd = new FormData(); fd.append('logo', f);
