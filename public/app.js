@@ -172,12 +172,6 @@ async function boot() {
   searchEl.value = ''; state.q = '';
   if (state.me.is_admin) {
     $('#adminLink').classList.remove('hidden');
-    const sel = $('#boxSel');
-    const boxes = [...new Set([state.me.address, ...(state.me.mailboxes || [])])];
-    if (boxes.length > 1) {
-      sel.innerHTML = boxes.map((b) => `<option value="${esc(b)}">${esc(b)}</option>`).join('');
-      sel.value = state.box; sel.classList.remove('hidden');
-    }
   }
   const h = location.hash.slice(1);
   if (['inbox', 'starred', 'sent', 'drafts', 'trash'].includes(h)) state.folder = h;
@@ -202,7 +196,6 @@ setInterval(async () => {
     nt.onclick = () => { window.focus(); if (top) openMsg(top.id); nt.close(); };
   }
 }, 30000);
-$('#boxSel').onchange = (e) => { state.box = e.target.value; state.rcpt = ''; closeReader(); loadList(); };
 
 // ---------- 列表 ----------
 $$('#folders a').forEach((a) => (a.onclick = () => {

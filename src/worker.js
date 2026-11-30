@@ -23,16 +23,15 @@ function domainsOf(env) {
   return (env.DOMAINS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
 }
 
-// 当前用户能看哪个邮箱：普通用户只能看自己的；管理员可以用 ?mailbox= 看别的
-function boxFor(user, url) {
-  const want = (url.searchParams.get('mailbox') || '').toLowerCase();
-  return user.is_admin && want ? want : user.address;
+// 每个人(包括管理员)只看自己的邮箱
+function boxFor(user) {
+  return user.address;
 }
 
 async function loadMsg(env, user, id) {
   const m = await env.DB.prepare('SELECT * FROM messages WHERE id = ?').bind(id).first();
   if (!m) return null;
-  if (m.mailbox !== user.address && !user.is_admin) return null;
+  if (m.mailbox !== user.address) return null;
   return m;
 }
 
@@ -112,12 +111,6 @@ async function api(request, env, url) {
     };
     // 启用了 IMAP 网关时，客户端设置页显示收信服务器
     if (env.IMAP_ON && env.IMAP_HOST) out.imap = { host: env.IMAP_HOST.split(':')[0], port: Number(env.IMAP_HOST.split(':')[1]) || 993 };
-    if (user.is_admin) {
-      const r = await env.DB.prepare(
-        `SELECT address FROM users UNION SELECT DISTINCT mailbox FROM messages ORDER BY 1`
-      ).all();
-      out.mailboxes = r.results.map((x) => x.address);
-    }
     return json(out);
   }
 
@@ -171,14 +164,14 @@ async function api(request, env, url) {
     return json({ items: r.results });
   }
 
-  // 批量操作:已读、未读、星标、移到垃圾箱、移回、彻底删除。只能动自己邮箱的信(管理员不限)
+  // 批量操作:已读、未读、星标、移到垃圾箱、移回、彻底删除。只能动自己邮箱的信
   if (path === '/messages/batch' && method === 'POST') {
     const b = await request.json().catch(() => ({}));
     const ids = [...new Set((Array.isArray(b.ids) ? b.ids : []).map(String).filter((x) => /^[0-9a-f-]{36}$/.test(x)))].slice(0, 200);
     if (!ids.length) return err('请选择邮件');
     const ph = ids.map(() => '?').join(',');
-    const own = user.is_admin ? '1 = 1' : 'mailbox = ?';
-    const args = user.is_admin ? ids : [...ids, user.address];
+    const own = 'mailbox = ?';
+    const args = [...ids, user.address];
     const run = (set, extra = '') => env.DB.prepare(`UPDATE messages SET ${set} WHERE id IN (${ph}) AND ${own}${extra}`).bind(...args).run();
     const act = String(b.action || '');
     if (act === 'read') await run('seen = 1');
