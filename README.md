@@ -131,6 +131,11 @@ npx wrangler dev --port 8788
 curl -X POST 'http://127.0.0.1:8788/cdn-cgi/handler/email?from=a@x.com&to=bob@example.com' --data-binary @mail.eml
 ```
 
+自动化测试(需要 Node 22.5+,不需要 Cloudflare 账号):用内存数据库直接调用 Worker,覆盖收信路由、站内信、拒收、验证码、批量操作、邮箱隔离等。
+```bash
+npm test
+```
+
 命令行建账号或重设密码:
 ```bash
 ONEMAIL_PASSWORD='新密码' node scripts/create-user.mjs someone@example.com [--admin] > u.sql

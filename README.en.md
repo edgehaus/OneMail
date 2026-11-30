@@ -132,6 +132,11 @@ npx wrangler dev --port 8788
 curl -X POST 'http://127.0.0.1:8788/cdn-cgi/handler/email?from=a@x.com&to=bob@example.com' --data-binary @mail.eml
 ```
 
+Automated tests (Node 22.5+, no Cloudflare account needed): they call the Worker directly with an in-memory database and cover routing, internal mail, the block list, verification codes, bulk actions and mailbox isolation.
+```bash
+npm test
+```
+
 Create an account or reset a password from the command line:
 ```bash
 ONEMAIL_PASSWORD='new-password' node scripts/create-user.mjs someone@example.com [--admin] > u.sql
