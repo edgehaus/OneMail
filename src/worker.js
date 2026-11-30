@@ -152,12 +152,13 @@ async function api(request, env, url) {
     if (filter === 'attach') where += ' AND has_attach = 1';
     const rcpt = (url.searchParams.get('rcpt') || '').toLowerCase();
     if (rcpt) { args.push(rcpt); where += ` AND envelope_to = ?${args.length}`; }
+    const total = before ? undefined : (await env.DB.prepare(`SELECT COUNT(*) AS n FROM messages WHERE ${where}`).bind(...args).first()).n;
     if (before) { args.push(before); where += ` AND date < ?${args.length}`; }
     const r = await env.DB.prepare(
       `SELECT id, folder, from_addr, from_name, to_json, envelope_to, subject, snippet, has_attach, seen, starred, date, code
        FROM messages WHERE ${where} ORDER BY date DESC LIMIT 50`
     ).bind(...args).all();
-    return json({ items: r.results.map((x) => ({ ...x, to: JSON.parse(x.to_json), to_json: undefined })) });
+    return json({ total, items: r.results.map((x) => ({ ...x, to: JSON.parse(x.to_json), to_json: undefined })) });
   }
 
   // 这个邮箱收过信的所有地址(用于按地址筛选)
@@ -168,6 +169,33 @@ async function api(request, env, url) {
        GROUP BY envelope_to ORDER BY MAX(date) DESC`
     ).bind(boxFor(user, url)).all();
     return json({ items: r.results });
+  }
+
+  // 批量操作:已读、未读、星标、移到垃圾箱、移回、彻底删除。只能动自己邮箱的信(管理员不限)
+  if (path === '/messages/batch' && method === 'POST') {
+    const b = await request.json().catch(() => ({}));
+    const ids = [...new Set((Array.isArray(b.ids) ? b.ids : []).map(String).filter((x) => /^[0-9a-f-]{36}$/.test(x)))].slice(0, 200);
+    if (!ids.length) return err('请选择邮件');
+    const ph = ids.map(() => '?').join(',');
+    const own = user.is_admin ? '1 = 1' : 'mailbox = ?';
+    const args = user.is_admin ? ids : [...ids, user.address];
+    const run = (set, extra = '') => env.DB.prepare(`UPDATE messages SET ${set} WHERE id IN (${ph}) AND ${own}${extra}`).bind(...args).run();
+    const act = String(b.action || '');
+    if (act === 'read') await run('seen = 1');
+    else if (act === 'unread') await run('seen = 0');
+    else if (act === 'star') await run('starred = 1');
+    else if (act === 'unstar') await run('starred = 0');
+    else if (act === 'trash') await env.DB.prepare(`UPDATE messages SET prev_folder = folder, folder = 'trash', moved_at = ? WHERE id IN (${ph}) AND ${own} AND folder != 'trash'`).bind(Date.now(), ...args).run();
+    else if (act === 'restore') await run(`folder = COALESCE(prev_folder, 'inbox'), moved_at = NULL`, ` AND folder = 'trash'`);
+    else if (act === 'delete') {
+      const r = await env.DB.prepare(`SELECT id, attach_json FROM messages WHERE id IN (${ph}) AND ${own} AND folder IN ('trash', 'drafts')`).bind(...args).all();
+      for (const x of r.results) {
+        await deleteMsgObjects(env, x);
+        await env.DB.prepare('DELETE FROM messages WHERE id = ?').bind(x.id).run();
+      }
+      return json({ ok: true, n: r.results.length });
+    } else return err('不支持的操作');
+    return json({ ok: true, n: ids.length });
   }
 
   let m = path.match(/^\/messages\/([0-9a-f-]{36})(\/.*)?$/);

@@ -75,10 +75,14 @@
   <main class="surface">
     <section class="list">
       <div class="list-head">
+        <input type="checkbox" class="pick" id="pickAll" title="全选" aria-label="全选">
         <strong id="folderTitle">收件箱</strong>
+        <span class="muted list-total" id="listTotal"></span>
         <button class="icon-btn sm-btn" id="refreshBtn" title="刷新" aria-label="刷新"><i data-i="refresh"></i></button>
         <select id="rcptSel" class="rcpt-sel hidden" title="按收件地址筛选"></select>
+        <button class="icon-btn view-btn" id="viewBtn" type="button"></button>
       </div>
+      <div class="bulk-bar hidden" id="bulkBar"></div>
       <div class="rcpt-bar hidden" id="rcptBar"></div>
       <div id="items"></div>
       <button id="moreBtn" class="more hidden">加载更多</button>

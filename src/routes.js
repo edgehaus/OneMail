@@ -72,7 +72,7 @@ export async function brandRoutes(path, method, env, url) {
   if (path === '/brand' && method === 'GET') {
     const name = (await getSetting(env, 'brand_name')) || 'OneMail';
     const ver = await getSetting(env, 'brand_logo_ver');
-    return json({ name, logo: ver ? `/api/brand/logo?v=${ver}` : '' });
+    return json({ name, logo: ver ? `/api/brand/logo?v=${ver}` : '', nav: (await getSetting(env, 'brand_nav')) || '' });
   }
   if (path === '/brand/logo' && method === 'GET') {
     const obj = await env.BUCKET.get('brand/logo');
@@ -317,6 +317,10 @@ export async function extra(path, method, request, env, user, url) {
     const top = await env.DB.prepare(
       `SELECT envelope_to AS address, COUNT(*) AS n FROM messages WHERE folder != 'sent' AND envelope_to IS NOT NULL AND date > ? GROUP BY envelope_to ORDER BY n DESC LIMIT 8`
     ).bind(now - 30 * DAY).all();
+    const senders = await env.DB.prepare(
+      `SELECT from_addr AS address, MAX(from_name) AS name, COUNT(*) AS n FROM messages
+       WHERE folder NOT IN ('sent', 'drafts') AND from_addr != '' AND date > ? GROUP BY from_addr ORDER BY n DESC LIMIT 6`
+    ).bind(now - 30 * DAY).all();
     const days = await env.DB.prepare(
       `SELECT CAST((? - date) / ${DAY} AS INTEGER) AS d, SUM(CASE WHEN folder = 'sent' THEN 1 ELSE 0 END) AS sent,
          SUM(CASE WHEN folder NOT IN ('sent', 'drafts') THEN 1 ELSE 0 END) AS recv
@@ -334,7 +338,9 @@ export async function extra(path, method, request, env, user, url) {
       rejects_7d: await one(`SELECT COUNT(*) AS n FROM logs WHERE kind = 'reject' AND at > ?`, now - 7 * DAY),
       fwd_fail_7d: await one(`SELECT COUNT(*) AS n FROM logs WHERE kind = 'forward_fail' AND at > ?`, now - 7 * DAY),
       top: top.results,
+      senders: senders.results,
       days: days.results,
+      can_resend: !!env.RESEND_API_KEY,
       can_send: !!(env.RESEND_API_KEY || env.EMAIL),
     });
   }
@@ -344,6 +350,8 @@ export async function extra(path, method, request, env, user, url) {
     const r = await env.DB.prepare(
       `SELECT u.id, u.address, u.name, u.is_admin, u.disabled, u.quota_mb, u.send_limit, u.fwd_to, u.fwd_mode, u.ar_on, u.last_login, u.created_at,
          (SELECT COUNT(*) FROM messages m WHERE m.mailbox = u.address) AS total,
+         (SELECT COUNT(*) FROM messages m WHERE m.mailbox = u.address AND m.folder NOT IN ('sent', 'drafts')) AS recv,
+         (SELECT COUNT(*) FROM messages m WHERE m.mailbox = u.address AND m.folder = 'sent') AS sent,
          (SELECT COALESCE(SUM(size), 0) FROM messages m WHERE m.mailbox = u.address) AS used,
          (SELECT group_concat(a.address, ', ') FROM addresses a WHERE a.owner = u.address AND a.kind = 'alias') AS aliases
        FROM users u ORDER BY u.is_admin DESC, u.address`
@@ -587,6 +595,10 @@ export async function extra(path, method, request, env, user, url) {
   // ---------- 品牌 ----------
   if (path === '/admin/brand' && method === 'POST') {
     const b = await body(request);
+    if ('nav' in b) {
+      await saveSetting(env, 'brand_nav', b.nav === 'dark' ? 'dark' : null);
+      return json({ ok: true });
+    }
     const name = clean(b.name, 40);
     await saveSetting(env, 'brand_name', name || null);
     return json({ ok: true });

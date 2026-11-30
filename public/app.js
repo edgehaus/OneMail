@@ -34,6 +34,9 @@ const ICONS = {
   refresh: '<path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/>',
   mailopen: '<path d="M21.2 8.4c.5.38.8.97.8 1.6v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V10a2 2 0 0 1 .8-1.6l8-6a2 2 0 0 1 2.4 0l8 6Z"/><path d="m22 10-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 10"/>',
   x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  cols: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M10 4v16"/>',
+  rows: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9.5h18M3 14.5h18"/>',
+  eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
   db: '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/>',
   okc: '<circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/>',
   errc: '<circle cx="12" cy="12" r="10"/><path d="M12 8v5M12 16h.01"/>',
@@ -87,6 +90,7 @@ function applyBrand(b) {
   const link = document.querySelector('link[rel=icon]');
   if (link) link.href = b.logo || DEFAULT_ICON;
   document.title = name;
+  $('#app').classList.toggle('nav-dark', b.nav === 'dark');
 }
 const brandName = () => (state.brand && state.brand.name) || 'OneMail';
 
@@ -233,10 +237,12 @@ async function loadList(more) {
   if (state.rcpt && state.folder !== 'sent' && state.folder !== 'drafts') p.set('rcpt', state.rcpt);
   if (last) p.set('before', last.date);
   try {
-    const { items } = await api(withBox('/messages?' + p));
+    const { items, total } = await api(withBox('/messages?' + p));
     state.items = more ? state.items.concat(items) : items;
     state.done = items.length < 50;
+    if (!more) { state.total = total || 0; state.picked = new Set(); }
   } catch (x) { toast(x.message, 'err'); }
+  $('#listTotal').textContent = state.total ? `共 ${state.total} 封` : '';
   renderList(); loadCounts(); if (!more) loadRecipients();
   // 按收件地址筛选时,列表顶部明确提示,一键取消
   const bar = $('#rcptBar');
@@ -272,7 +278,9 @@ function renderList() {
       const who = sent ? '发给 ' + (m.to || []).map((a) => a.name || a.address).join(', ') : m.from_name || m.from_addr;
       const av = sent ? avatar(first.name, first.address) : avatar(m.from_name, m.from_addr);
       const tag = m.envelope_to && m.envelope_to !== (state.box || state.me.address) && !sent ? `<span class="rcpt" title="发给 ${esc(m.envelope_to)}">${esc(m.envelope_to.split('@')[0])}</span>` : '';
-      return `<div class="item ${m.seen ? '' : 'unread'} ${state.cur?.id === m.id ? 'sel' : ''}" data-id="${m.id}">
+      const on = state.picked.has(m.id);
+      return `<div class="item ${m.seen ? '' : 'unread'} ${state.cur?.id === m.id ? 'sel' : ''} ${on ? 'picked' : ''}" data-id="${m.id}">
+        <label class="pick-wrap" title="选择"><input type="checkbox" class="pick" data-pick ${on ? 'checked' : ''}></label>
         ${av}
         <div class="item-main">
           <div class="item-top"><span class="who">${esc(who)}</span><span class="when">${m.has_attach ? icon('clip', 'sm') : ''}${fmtDate(m.date)}</span></div>
@@ -284,10 +292,75 @@ function renderList() {
     }).join('');
   }
   $('#moreBtn').classList.toggle('hidden', state.done);
-  $$('.item', el).forEach((n) => (n.onclick = () => (state.folder === 'drafts' ? openDraft(n.dataset.id) : openMsg(n.dataset.id))));
+  $$('.item', el).forEach((n) => (n.onclick = (e) => {
+    // 点头像、勾选框:选择这封信;选择状态下点任意位置也是选择
+    if (e.target.closest('.pick-wrap')) return;
+    if (e.target.closest('.avatar') || state.picked.size) { togglePick(n.dataset.id); return; }
+    state.folder === 'drafts' ? openDraft(n.dataset.id) : openMsg(n.dataset.id);
+  }));
+  $$('[data-pick]', el).forEach((b) => (b.onchange = () => togglePick(b.closest('.item').dataset.id)));
+  updateBulk();
   $$('[data-star]', el).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); toggleStar(b.closest('.item').dataset.id); }));
   $$('[data-code]', el).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); copyText(b.dataset.code); }));
 }
+
+// ---------- 批量选择 ----------
+state.picked = new Set();
+function togglePick(id) {
+  state.picked.has(id) ? state.picked.delete(id) : state.picked.add(id);
+  renderList();
+}
+const BULK = {
+  inbox: [['read', '标为已读'], ['unread', '标为未读'], ['star', '加星标'], ['trash', '删除']],
+  trash: [['restore', '移回'], ['delete', '彻底删除', true]],
+  drafts: [['delete', '删除', true]],
+};
+function updateBulk() {
+  const n = state.picked.size, all = state.items.length;
+  $('#app').classList.toggle('picking', n > 0);
+  const pa = $('#pickAll');
+  pa.checked = n > 0 && n === all; pa.indeterminate = n > 0 && n < all; pa.disabled = !all;
+  const bar = $('#bulkBar');
+  bar.classList.toggle('hidden', !n);
+  if (!n) { bar.innerHTML = ''; return; }
+  const acts = BULK[state.folder] || BULK.inbox;
+  bar.innerHTML = `<span>已选 <strong>${n}</strong> 封</span>
+    ${acts.map(([a, t, d]) => `<button type="button" class="tb ${d ? 'danger' : ''}" data-bulk="${a}">${t}</button>`).join('')}
+    <span class="spacer"></span><button type="button" class="lnk" data-bulk="clear">取消选择</button>`;
+  $$('[data-bulk]', bar).forEach((b) => (b.onclick = () => bulk(b.dataset.bulk)));
+}
+async function bulk(a) {
+  if (a === 'clear') { state.picked.clear(); renderList(); return; }
+  const ids = [...state.picked];
+  if (a === 'delete' && !confirm(`永久删除 ${ids.length} 封邮件？删除后无法恢复。`)) return;
+  try {
+    await api('/messages/batch', { method: 'POST', json: { ids, action: a } });
+    toast({ read: '已标为已读', unread: '已标为未读', star: '已加星标', trash: '已移到垃圾箱', restore: '已移回', delete: '已删除' }[a]);
+    if (state.cur && ids.includes(state.cur.id) && ['trash', 'restore', 'delete'].includes(a)) closeReader();
+    await loadList();
+  } catch (x) { toast(x.message, 'err'); }
+}
+$('#pickAll').onchange = (e) => {
+  state.picked = e.target.checked ? new Set(state.items.map((m) => m.id)) : new Set();
+  renderList();
+};
+
+// ---------- 列表显示方式:三栏(列表 + 读信)/ 单行列表 ----------
+const VIEW_KEY = 'om_view';
+const isFlat = () => { try { return localStorage.getItem(VIEW_KEY) === 'flat'; } catch { return false; } };
+function applyView() {
+  const flat = isFlat();
+  $('#app').classList.toggle('flat', flat);
+  const b = $('#viewBtn');
+  b.innerHTML = icon(flat ? 'cols' : 'rows');
+  b.title = flat ? '切换为阅读窗格' : '切换为单行列表';
+  b.setAttribute('aria-label', b.title);
+}
+$('#viewBtn').onclick = () => {
+  try { localStorage.setItem(VIEW_KEY, isFlat() ? 'panes' : 'flat'); } catch {}
+  closeReader(); applyView();
+};
+applyView();
 
 // 列表里直接加星、取消星标，不用点开信
 async function toggleStar(id) {
@@ -352,8 +425,8 @@ async function openMsg(id, showImages = false) {
     ${m.code ? `<div class="notice code-bar">${icon('key')}<span>验证码 <strong>${esc(m.code)}</strong></span><a data-a="copycode">复制</a></div>` : ''}
     ${m.html && hasRemote && !showImages ? `<div class="notice">${icon('imageoff')}<span>已挡住外部图片，它们可能用来追踪你是否读过这封信。</span><a data-a="images">显示图片</a></div>` : ''}
     <div class="r-body" id="rBody"></div>
-    ${atts.length ? `<div class="atts">${atts.map((a) => `<a class="att" href="/api/messages/${m.id}/att/${a.i}?dl=1" title="${esc(a.filename)}">${icon('file')}<span class="att-name">${esc(a.filename)}</span><span class="muted">${fmtSize(a.size)}</span></a>`).join('')}</div>` : ''}`;
-  $('.mobile-back').style.display = window.innerWidth <= 1100 ? '' : 'none';
+    ${atts.length ? attList(m, atts) : ''}`;
+  $('.mobile-back').style.display = window.innerWidth <= 1100 || isFlat() ? '' : 'none';
 
   const body = $('#rBody');
   if (m.html) {
@@ -368,7 +441,8 @@ async function openMsg(id, showImages = false) {
     ifr.srcdoc = `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><base target="_blank">
       <style>body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;font-size:14px;color:#111;word-wrap:break-word}img{max-width:100%;height:auto}</style>${html}`;
     ifr.onload = () => {
-      const fit = () => { try { ifr.style.height = ifr.contentDocument.documentElement.scrollHeight + 20 + 'px'; } catch {} };
+      // 按正文实际高度:documentElement 的高度不会小于 iframe 本身,短邮件会留出大片空白
+      const fit = () => { try { const d = ifr.contentDocument; ifr.style.height = Math.max(d.body.scrollHeight, d.body.getBoundingClientRect().height) + 24 + 'px'; } catch {} };
       fit(); setTimeout(fit, 400); setTimeout(fit, 1500);
     };
     body.appendChild(ifr);
@@ -377,6 +451,35 @@ async function openMsg(id, showImages = false) {
   }
 
   $$('[data-a]', $('#reader')).forEach((b) => (b.onclick = () => act(b.dataset.a)));
+}
+
+// 附件:按类型显示图标,图片显示缩略图并可预览
+const FT = [[/^image\//, 'img'], [/pdf/, 'pdf'], [/word|document|rtf/, 'doc'], [/sheet|excel|csv/, 'xls'], [/presentation|powerpoint/, 'ppt'],
+  [/zip|rar|7z|tar|gzip|compressed/, 'zip'], [/^audio\//, 'audio'], [/^video\//, 'video'], [/^text\/|json|xml/, 'txt']];
+const EXT_FT = { pdf: 'pdf', doc: 'doc', docx: 'doc', xls: 'xls', xlsx: 'xls', csv: 'xls', ppt: 'ppt', pptx: 'ppt', zip: 'zip', rar: 'zip', '7z': 'zip',
+  mp3: 'audio', wav: 'audio', m4a: 'audio', mp4: 'video', mov: 'video', txt: 'txt', md: 'txt', png: 'img', jpg: 'img', jpeg: 'img', gif: 'img', webp: 'img' };
+function fileKind(a) {
+  const ext = (a.filename.split('.').pop() || '').toLowerCase();
+  return EXT_FT[ext] || (FT.find(([re]) => re.test(a.type || '')) || [])[1] || 'other';
+}
+function attList(m, atts) {
+  const total = atts.reduce((n, a) => n + (a.size || 0), 0);
+  return `<div class="atts">
+    <div class="atts-head">${icon('clip', 'sm')}<strong>附件</strong><span class="muted">${atts.length} 个 · ${fmtSize(total)}</span></div>
+    <div class="att-list">${atts.map((a) => {
+      const url = `/api/messages/${m.id}/att/${a.i}`;
+      const kind = fileKind(a);
+      const img = kind === 'img' && /^image\/(png|jpe?g|gif|webp|bmp)$/i.test(a.type);
+      const ext = (a.filename.includes('.') ? a.filename.split('.').pop() : kind).slice(0, 4).toUpperCase();
+      return `<div class="att">
+        ${img ? `<a class="att-ico thumb" href="${url}" target="_blank" rel="noopener" title="预览"><img src="${url}" alt="" loading="lazy"></a>` : `<span class="att-ico ft-${kind}">${esc(ext)}</span>`}
+        <span class="att-name" title="${esc(a.filename)}">${esc(a.filename)}</span>
+        <span class="muted att-size">${fmtSize(a.size)}</span>
+        ${img ? `<a class="icon-btn xs" href="${url}" target="_blank" rel="noopener" title="预览" aria-label="预览">${icon('eye')}</a>` : ''}
+        <a class="icon-btn xs" href="${url}?dl=1" title="下载" aria-label="下载">${icon('download')}</a>
+      </div>`;
+    }).join('')}</div>
+  </div>`;
 }
 
 async function act(a) {
@@ -580,29 +683,52 @@ window.addEventListener('resize', closeMenus);
 
 const tblFoot = (n, unit) => `<div class="tbl-foot">共 <span data-total>${n}</span> ${unit}</div>`;
 // 行上带 data-st(状态标签,空格分开)、data-q(搜索文字)、data-s1/s2/s3(排序值)
-function wireList(tbody, { searchEl, sortEl } = {}) {
+function wireList(tbody, { searchEl, sortEl, pageSize = 0 } = {}) {
   if (!tbody) return;
   const rows = () => [...tbody.children];
+  let limit = pageSize;
+  const table = tbody.closest('table');
+  let moreBtn = null;
+  if (pageSize) {
+    moreBtn = document.createElement('button');
+    moreBtn.type = 'button'; moreBtn.className = 'more hidden';
+    moreBtn.onclick = () => { limit += pageSize; apply(); };
+    table.closest('.table-wrap').after(moreBtn);
+  }
   const apply = () => {
     const f = $('.fchip.on', page)?.dataset.f || 'all';
     const q = (searchEl?.value || '').trim().toLowerCase();
     let n = 0;
     rows().forEach((tr) => {
       const ok = (f === 'all' || (tr.dataset.st || '').split(' ').includes(f)) && (!q || (tr.dataset.q || '').includes(q));
-      tr.style.display = ok ? '' : 'none';
       if (ok) n++;
+      tr.style.display = ok && (!limit || n <= limit) ? '' : 'none';
     });
     const c = $('[data-total]', page);
     if (c) c.textContent = n;
+    if (moreBtn) { moreBtn.classList.toggle('hidden', !limit || n <= limit); moreBtn.textContent = `显示更多（还有 ${n - limit} 个）`; }
   };
+  // 点表头排序:再点一次反向
+  $$('th[data-sort]', table).forEach((th) => (th.onclick = () => {
+    if (!sortEl) return;
+    const [k, d] = th.dataset.sort.split(':');
+    const cur = sortEl.value.split(':');
+    const dir = cur[0] === k ? (cur[1] === 'desc' ? 'asc' : 'desc') : d;
+    if (![...sortEl.options].some((o) => o.value === `${k}:${dir}`)) sortEl.add(new Option(sortEl.selectedOptions[0]?.text || '', `${k}:${dir}`));
+    sortEl.value = `${k}:${dir}`;
+    sort();
+  }));
   const sort = () => {
     if (!sortEl) return;
     const [k, dir] = sortEl.value.split(':');
+    $$('th[data-sort]', table).forEach((th) => th.classList.toggle('sorted', th.dataset.sort.startsWith(k + ':')));
+    $$('th[data-sort]', table).forEach((th) => th.dataset.dir = th.dataset.sort.startsWith(k + ':') ? dir : '');
     rows().sort((a, b) => {
       const x = a.dataset['s' + k] ?? '', y = b.dataset['s' + k] ?? '';
       const c = x !== '' && y !== '' && !isNaN(x) && !isNaN(y) ? Number(x) - Number(y) : String(x).localeCompare(String(y));
       return dir === 'desc' ? -c : c;
     }).forEach((tr) => tbody.appendChild(tr));
+    apply();
   };
   $$('.fchip', page).forEach((b) => (b.onclick = () => { $$('.fchip', page).forEach((x) => x.classList.toggle('on', x === b)); apply(); }));
   if (searchEl) searchEl.oninput = apply;
@@ -1108,7 +1234,7 @@ const ADMIN = {
   async overview(el) {
     const o = await api('/admin/overview');
     const days = Array.from({ length: 14 }, (_, i) => { const d = 13 - i; const r = o.days.find((x) => x.d === d) || {}; return { d, recv: r.recv || 0, sent: r.sent || 0 }; });
-    const max = Math.max(1, ...days.map((x) => x.recv));
+    const max = Math.max(1, ...days.map((x) => Math.max(x.recv, x.sent)));
     const label = (d) => { const t = new Date(Date.now() - d * DAY_MS); return `${t.getMonth() + 1}/${t.getDate()}`; };
     const tile = (k, v, sub = '') => `<div class="blk tile"><div class="muted sm">${k}</div><div class="tile-v">${v}</div>${sub ? `<div class="muted sm">${sub}</div>` : ''}</div>`;
     const alerts = [];
@@ -1125,9 +1251,9 @@ const ADMIN = {
       </div>
       <div class="two">
         <section class="panel">
-          <h2>最近 14 天收信</h2>
-          <div class="bars" role="img" aria-label="最近 14 天每天收信数量">
-            ${days.map((x) => `<div class="bar-col" tabindex="0"><div class="bar" style="height:${(x.recv / max) * 100}%"></div><div class="tip">${label(x.d)}<br>收信 ${x.recv} · 发信 ${x.sent}</div></div>`).join('')}
+          <div class="chart-head"><h2>最近 14 天收发</h2><span class="legend"><i class="sw"></i>收信<i class="sw s2"></i>发信</span></div>
+          <div class="bars" role="img" aria-label="最近 14 天每天收信、发信数量">
+            ${days.map((x) => `<div class="bar-col" tabindex="0"><div class="bar" style="height:${(x.recv / max) * 100}%"></div><div class="bar s2" style="height:${(x.sent / max) * 100}%"></div><div class="tip">${label(x.d)}<br>收信 ${x.recv} · 发信 ${x.sent}</div></div>`).join('')}
           </div>
           <div class="bar-axis"><span>${label(13)}</span><span>${label(7)}</span><span>今天</span></div>
           <details class="sm"><summary class="muted">查看数据</summary><table class="tbl mini"><thead><tr><th>日期</th><th class="num">收信</th><th class="num">发信</th></tr></thead><tbody>${days.slice().reverse().map((x) => `<tr><td>${label(x.d)}</td><td class="num">${x.recv}</td><td class="num">${x.sent}</td></tr>`).join('')}</tbody></table></details>
@@ -1135,6 +1261,20 @@ const ADMIN = {
         <section class="panel">
           <h2>收信最多的地址 <span class="muted sm">最近 30 天</span></h2>
           ${o.top.length ? `<ol class="rank">${o.top.map((t) => `<li><code>${esc(t.address)}</code><span class="num">${t.n}</span></li>`).join('')}</ol>` : '<p class="muted">暂无数据</p>'}
+        </section>
+      </div>
+      <div class="two">
+        <section class="panel">
+          <h2>常见发件人 <span class="muted sm">最近 30 天</span></h2>
+          ${o.senders.length ? `<div class="hbars">${o.senders.map((t) => `<div class="hbar-row" title="${esc(t.address)}">
+            <span class="hbar-name">${esc(t.name || t.address)}</span>
+            <span class="hbar-track"><span style="width:${(t.n / o.senders[0].n) * 100}%"></span></span>
+            <span class="num">${t.n}</span></div>`).join('')}</div>` : '<p class="muted">暂无数据</p>'}
+        </section>
+        <section class="panel">
+          <h2>最近 24 小时发信</h2>
+          <p class="big">${o.sent_24h}<span class="muted">${o.can_resend ? ' / 100 封' : ' 封'}</span></p>
+          ${o.can_resend ? `<div class="meter"><span style="width:${Math.min(100, o.sent_24h)}%"></span></div><p class="hint">Resend 免费额度每天 100 封，所有账号共用。</p>` : ''}
         </section>
       </div>`;
     $$('[data-goto]', el).forEach((a) => (a.onclick = () => openPage('admin/' + a.dataset.goto)));
@@ -1146,14 +1286,16 @@ const ADMIN = {
     $('#pgActions').innerHTML = `${searchBox('userQ', '搜索账号')}<button id="batchUsers">批量创建</button><button class="primary" id="newUser">${icon('plus')}新建账号</button>`;
     const n = (f) => items.filter(f).length;
     el.innerHTML = `${filterBar([['all', '全部', items.length], ['ok', '正常', n((u) => !u.disabled)], ['off', '已停用', n((u) => u.disabled)], ['admin', '管理员', n((u) => u.is_admin)]],
-      [['1:desc', '按最近登录'], ['2:desc', '按用量'], ['3:asc', '按名称']])}
-      <div class="blk"><div class="table-wrap"><table class="tbl"><thead><tr><th>账号</th><th>状态</th><th>转发</th><th>用量</th><th>最近登录</th><th class="op">操作</th><th class="acts" aria-label="更多操作"></th></tr></thead><tbody id="userRows">
-      ${items.map((u) => `<tr data-row data-q="${esc((u.address + ' ' + u.name + ' ' + (u.aliases || '')).toLowerCase())}" data-st="${u.disabled ? 'off' : 'ok'}${u.is_admin ? ' admin' : ''}" data-s1="${u.last_login || 0}" data-s2="${u.used || 0}" data-s3="${esc(u.name || u.address)}">
+      [['1:desc', '按最近登录'], ['2:desc', '按用量'], ['4:desc', '按收信'], ['5:desc', '按发信'], ['3:asc', '按名称']])}
+      <div class="blk"><div class="table-wrap"><table class="tbl"><thead><tr><th>账号</th><th>状态</th><th>转发</th><th class="num sortable" data-sort="4:desc">收信</th><th class="num sortable" data-sort="5:desc">发信</th><th class="sortable" data-sort="2:desc">用量</th><th class="sortable" data-sort="1:desc">最近登录</th><th class="op">操作</th><th class="acts" aria-label="更多操作"></th></tr></thead><tbody id="userRows">
+      ${items.map((u) => `<tr data-row data-q="${esc((u.address + ' ' + u.name + ' ' + (u.aliases || '')).toLowerCase())}" data-st="${u.disabled ? 'off' : 'ok'}${u.is_admin ? ' admin' : ''}" data-s1="${u.last_login || 0}" data-s2="${u.used || 0}" data-s3="${esc(u.name || u.address)}" data-s4="${u.recv || 0}" data-s5="${u.sent || 0}">
         <td><div class="who-cell">${avatar(u.name, u.address)}<div><div><strong>${esc(u.name || u.address.split('@')[0])}</strong> ${u.is_admin ? badge('accent', '管理员') : ''}</div>
           <div class="muted sm">${esc(u.address)}${u.aliases ? ` · 别名 ${esc(u.aliases)}` : ''}</div></div></div></td>
         <td>${u.disabled ? badge('neutral', '已停用') : badge('ok', '正常')}${u.ar_on ? '<div class="muted sm">自动回复中</div>' : ''}</td>
         <td>${u.fwd_to ? `${esc(u.fwd_to)}<div class="muted sm">${!state.me.fwd_on ? '转发服务未开启' : u.fwd_mode === 'send' ? '经发信服务' : verifyBadge(u.fwd_verify)}</div>` : '<span class="muted">—</span>'}</td>
-        <td>${fmtSize(u.used)}${u.quota_mb ? ` / ${u.quota_mb} MB` : ''}<div class="muted sm">${u.total} 封${u.send_limit ? ` · 每天最多发 ${u.send_limit} 封` : ''}</div></td>
+        <td class="num">${u.recv || 0}</td>
+        <td class="num">${u.sent || 0}${u.send_limit ? `<div class="muted sm">每天上限 ${u.send_limit}</div>` : ''}</td>
+        <td>${fmtSize(u.used)}${u.quota_mb ? ` / ${u.quota_mb} MB` : ''}</td>
         <td>${ago(u.last_login)}</td>
         ${rowCols(`<button class="lnk" data-uedit="${u.id}">编辑</button>`, [
           ['重设密码', 'key', `data-upw="${u.id}"`],
@@ -1161,7 +1303,7 @@ const ADMIN = {
           u.address === state.me.address ? null : ['删除账号', 'trash', `data-udel="${u.id}"`, true],
         ])}</tr>`).join('')}</tbody></table></div>${tblFoot(items.length, '个账号')}</div>`;
     const reload = () => ADMIN.users(el);
-    wireList($('#userRows'), { searchEl: $('#userQ'), sortEl: $('#sortSel', el) });
+    wireList($('#userRows'), { searchEl: $('#userQ'), sortEl: $('#sortSel', el), pageSize: 50 });
     // 「发信服务已启用」与「发信设置」页一致:以 Resend 是否配置为准
     const userFields = (u = {}, sendReady = !!state.me.can_resend) => `
       ${u.id ? '' : `<label>地址<div class="addr-input"><input name="local" required autocomplete="off" autocapitalize="off" spellcheck="false"><span class="suffix">@${esc(domain)}</span></div></label>`}
@@ -1325,6 +1467,13 @@ const ADMIN = {
         <div class="actions"><button class="primary" type="submit">保存</button></div>
       </form>
       <section class="panel">
+        <h2>导航栏</h2>
+        <div class="seg" role="radiogroup">
+          <label><input type="radio" name="nav" value="" ${b.nav !== 'dark' ? 'checked' : ''}><span>浅色</span></label>
+          <label><input type="radio" name="nav" value="dark" ${b.nav === 'dark' ? 'checked' : ''}><span>深色</span></label>
+        </div>
+      </section>
+      <section class="panel">
         <h2>Logo</h2>
         <div class="logo-edit">
           <span class="logo logo-lg ${b.logo ? 'has-img' : ''}">${b.logo ? `<img src="${esc(b.logo)}" alt="">` : DEFAULT_LOGO}</span>
@@ -1343,6 +1492,9 @@ const ADMIN = {
       e.preventDefault();
       try { await api('/admin/brand', { method: 'POST', json: { name: e.target.name.value.trim() } }); toast('已保存'); await refresh(); } catch (x) { toast(x.message, 'err'); }
     };
+    $$('input[name=nav]', el).forEach((r) => (r.onchange = async () => {
+      try { await api('/admin/brand', { method: 'POST', json: { nav: r.value } }); toast('已保存'); await refresh(); } catch (x) { toast(x.message, 'err'); }
+    }));
     $('#logoFile').onchange = async (e) => {
       const f = e.target.files[0]; if (!f) return;
       const fd = new FormData(); fd.append('logo', f);
