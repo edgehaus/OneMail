@@ -169,6 +169,7 @@ async function boot() {
   $('#meName').textContent = state.me.name || state.me.address.split('@')[0];
   for (const id of ['meAvatar', 'meAvatar2']) $('#' + id).outerHTML = avatar(state.me.name, state.me.address).replace('class="avatar"', `class="avatar" id="${id}"`);
   state.box = state.me.address;
+  searchEl.value = ''; state.q = '';
   if (state.me.is_admin) {
     $('#adminLink').classList.remove('hidden');
     const sel = $('#boxSel');
@@ -209,6 +210,12 @@ $$('#folders a').forEach((a) => (a.onclick = () => {
   closePage(); closeReader(); loadList();
 }));
 let searchT;
+// 搜索框先设为只读,点进去才可输入:避免浏览器把登录时保存的邮箱地址自动填进来,导致列表被悄悄筛选
+const searchEl = $('#search');
+const unlockSearch = () => searchEl.removeAttribute('readonly');
+searchEl.addEventListener('pointerdown', unlockSearch);
+searchEl.addEventListener('focus', unlockSearch);
+searchEl.addEventListener('keydown', unlockSearch);
 $('#search').addEventListener('input', (e) => { clearTimeout(searchT); searchT = setTimeout(() => { state.q = e.target.value.trim(); loadList(); }, 300); });
 $('#refreshBtn').onclick = () => { loadList(); toast('已刷新'); };
 $('#moreBtn').onclick = () => loadList(true);
