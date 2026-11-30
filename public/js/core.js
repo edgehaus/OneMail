@@ -1,4 +1,5 @@
 // OneMail · 基础:DOM 工具、图标、状态、接口请求、提示、格式化、品牌
+import { isEn } from './i18n.js';
 'use strict';
 // 登录凭证只在 https 下有效:用 http 打开时先跳到 https(本地开发除外)
 if (location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://' + location.host + location.pathname + location.search + location.hash);
@@ -122,10 +123,11 @@ function toast(msg, type = 'ok') {
 
 function fmtDate(ms, full) {
   const d = new Date(ms), now = new Date();
-  if (full) return d.toLocaleString('zh-CN', { hour12: false });
-  if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false });
-  if (d.getFullYear() === now.getFullYear()) return `${d.getMonth() + 1}月${d.getDate()}日`;
-  return d.toLocaleDateString('zh-CN');
+  const loc = isEn ? 'en-US' : 'zh-CN';
+  if (full) return d.toLocaleString(loc, { hour12: false });
+  if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit', hour12: false });
+  if (d.getFullYear() === now.getFullYear()) return isEn ? d.toLocaleDateString(loc, { month: 'short', day: 'numeric' }) : `${d.getMonth() + 1}月${d.getDate()}日`;
+  return d.toLocaleDateString(loc);
 }
 const fmtSize = (n) => (n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(0) + ' KB' : (n / 1048576).toFixed(1) + ' MB');
 const fmtAddr = (a) => (a.name ? `${a.name} <${a.address}>` : a.address);

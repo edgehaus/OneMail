@@ -50,7 +50,7 @@ const ADMIN = {
       </div>
       <div class="two">
         <section class="panel">
-          <div class="chart-head"><h2>最近 14 天收发</h2><span class="legend"><i class="sw"></i>收信<i class="sw s2"></i>发信</span></div>
+          <div class="chart-head"><h2>最近 14 天收发</h2><span class="legend"><i class="sw"></i>收件<i class="sw s2"></i>发件</span></div>
           <div class="bars" role="img" aria-label="最近 14 天每天收信、发信数量">
             ${days.map((x) => `<div class="bar-col" tabindex="0"><div class="bar" style="height:${(x.recv / max) * 100}%"></div><div class="bar s2" style="height:${(x.sent / max) * 100}%"></div><div class="tip">${label(x.d)}<br>收信 ${x.recv} · 发信 ${x.sent}</div></div>`).join('')}
           </div>
@@ -86,7 +86,7 @@ const ADMIN = {
     const n = (f) => items.filter(f).length;
     el.innerHTML = `${filterBar([['all', '全部', items.length], ['ok', '正常', n((u) => !u.disabled)], ['off', '已停用', n((u) => u.disabled)], ['admin', '管理员', n((u) => u.is_admin)]],
       [['1:desc', '按最近登录'], ['2:desc', '按用量'], ['4:desc', '按收信'], ['5:desc', '按发信'], ['3:asc', '按名称']])}
-      <div class="blk"><div class="table-wrap"><table class="tbl"><thead><tr><th>账号</th><th>状态</th><th>转发</th><th class="num sortable" data-sort="4:desc">收信</th><th class="num sortable" data-sort="5:desc">发信</th><th class="sortable" data-sort="2:desc">用量</th><th class="sortable" data-sort="1:desc">最近登录</th><th class="op">操作</th><th class="acts" aria-label="更多操作"></th></tr></thead><tbody id="userRows">
+      <div class="blk"><div class="table-wrap"><table class="tbl"><thead><tr><th>账号</th><th>状态</th><th>转发到</th><th class="num sortable" data-sort="4:desc">收件数</th><th class="num sortable" data-sort="5:desc">发件数</th><th class="sortable" data-sort="2:desc">用量</th><th class="sortable" data-sort="1:desc">最近登录</th><th class="op">操作</th><th class="acts" aria-label="更多操作"></th></tr></thead><tbody id="userRows">
       ${items.map((u) => `<tr data-row data-q="${esc((u.address + ' ' + u.name + ' ' + (u.aliases || '')).toLowerCase())}" data-st="${u.disabled ? 'off' : 'ok'}${u.is_admin ? ' admin' : ''}" data-s1="${u.last_login || 0}" data-s2="${u.used || 0}" data-s3="${esc(u.name || u.address)}" data-s4="${u.recv || 0}" data-s5="${u.sent || 0}">
         <td><div class="who-cell">${avatar(u.name, u.address)}<div><div><strong>${esc(u.name || u.address.split('@')[0])}</strong> ${u.is_admin ? badge('accent', '管理员') : ''}</div>
           <div class="muted sm">${esc(u.address)}${u.aliases ? ` · 别名 ${esc(u.aliases)}` : ''}</div></div></div></td>

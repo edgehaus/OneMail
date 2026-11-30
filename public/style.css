@@ -707,3 +707,5 @@ label.off input:disabled { color: var(--muted); cursor: not-allowed; }
 .list-head .rcpt-sel { min-width: 0; flex: 0 1 auto; }
 @media (max-width: 1100px) { .view-btn { display: none; } }
 @media (max-width: 760px) { .list-total { display: none; } }
+.lang-sw { display: flex; justify-content: center; gap: var(--s2); margin: 0; color: var(--muted); font-size: var(--fs-sm); }
+.lang-sw a { cursor: pointer; }

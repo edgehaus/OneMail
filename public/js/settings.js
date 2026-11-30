@@ -1,4 +1,5 @@
 // OneMail · 个人设置
+import { isEn, setLang } from './i18n.js';
 import { $, $$, DAY_MS, api, copyText, esc, fmtDay, fmtSize, icon, page, state, toast } from './core.js';
 import { browserPanel, fwdStatusPanel, hookPanel, tgPanel, wireNotify } from './notify.js';
 import { clientPanel } from './temp.js';
@@ -23,6 +24,13 @@ async function pageSettings(tab = 'account') {
         <div><div class="muted sm">存储</div><div class="big">${fmtSize(s.used)}<span class="muted"> / ${s.quota_mb ? s.quota_mb + ' MB' : '不限'}</span></div>
           ${s.quota_mb ? `<div class="meter"><span style="width:${pct}%"></span></div>` : ''}</div>
         <div><div class="muted sm">最近 24 小时发信</div><div class="big">${s.sent_24h}<span class="muted"> / ${s.send_limit ? s.send_limit + ' 封' : '不限'}</span></div></div>
+      </div>
+    </section>
+    <section class="panel">
+      <h2>语言</h2>
+      <div class="seg" role="radiogroup">
+        <label><input type="radio" name="ui_lang" value="zh" ${isEn ? '' : 'checked'}><span>中文</span></label>
+        <label><input type="radio" name="ui_lang" value="en" ${isEn ? 'checked' : ''}><span>English</span></label>
       </div>
     </section>
     <form class="panel" data-sec>
@@ -64,6 +72,7 @@ async function pageSettings(tab = 'account') {
   <div class="pg-stack">${body}</div></div>`;
   wire();
   if (tab === 'notify') wireNotify();
+  $$('input[name=ui_lang]', page).forEach((r) => (r.onchange = () => setLang(r.value)));
   $$('[data-stab]', page).forEach((a) => (a.onclick = () => openPage('settings/' + a.dataset.stab)));
   $$('[data-copy]', page).forEach((b) => (b.onclick = () => copyText(b.dataset.copy)));
   if ($('[data-goto-send]', page)) $('[data-goto-send]', page).onclick = () => openPage('admin/send');

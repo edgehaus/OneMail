@@ -1,4 +1,5 @@
 // OneMail · 临时邮箱、客户端设置
+import { t } from './i18n.js';
 import { $, $$, api, badge, copyText, esc, fmtDate, fmtDay, icon, page, state, toast } from './core.js';
 import { searchEl } from './list.js';
 import { editDialog, filterBar, head, searchBox, tblFoot, wire, wireList } from './ui.js';
@@ -92,7 +93,7 @@ async function pageTemp() {
   const { items, domain, defaults, catch_all_on } = await api('/temp' + (all ? '?all=1' : ''));
   tempDefaults = defaults || null;
   const anyOn = catch_all_on !== false;
-  page.innerHTML = `<div class="pg-col">${head('临时邮箱', !state.me.is_admin ? `可直接使用 <code>任意名称.${esc(state.me.address.split('@')[0])}@${esc(domain)}</code> 收信` : anyOn ? `支持任意前缀 <code>@${esc(domain)}</code> 收信` : '仅已创建的临时地址可收信', `
+  page.innerHTML = `<div class="pg-col">${head('临时邮箱', !state.me.is_admin ? `可直接用以下格式收信：<code>${t('任意名称')}.${esc(state.me.address.split('@')[0])}@${esc(domain)}</code>` : anyOn ? `任意前缀均可收信：<code>*@${esc(domain)}</code>` : '仅已创建的临时地址可收信', `
     ${searchBox('tempQ', '搜索地址或备注')}
     ${state.me.is_admin ? `<label class="check"><input type="checkbox" id="tempAll" ${all ? 'checked' : ''}> 所有人的</label>` : ''}
     <button class="primary" id="newTemp">${icon('plus')}新建</button>`)}

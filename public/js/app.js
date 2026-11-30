@@ -1,7 +1,8 @@
 // OneMail · 入口:页面路由、启动
+import { startI18n, setLang } from './i18n.js';
 import { pageAdmin } from './admin.js';
 import { boot } from './auth.js';
-import { api, applyBrand, fillIcons, state } from './core.js';
+import { $$, api, applyBrand, fillIcons, state } from './core.js';
 import { openMsg } from './reader.js';
 import { pageSettings } from './settings.js';
 import { pageTemp } from './temp.js';
@@ -15,6 +16,8 @@ window.addEventListener('hashchange', () => {
 });
 
 fillIcons();
+startI18n();
+$$('[data-lang]').forEach((a) => (a.onclick = () => setLang(a.dataset.lang)));
 api('/brand').then(applyBrand).catch(() => {}).finally(boot);
 
 
