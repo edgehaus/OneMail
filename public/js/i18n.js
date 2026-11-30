@@ -24,6 +24,30 @@ const EN = {
   '登录已失效': 'Session expired', '需要管理员权限': 'Admin access required', '请使用 https 访问': 'Please use https',
 
   '语言': 'Language',
+  // 记录详情(服务端写入)
+  '密码不对或没有这个账号': 'Wrong password or unknown account', '账号已停用': 'Account disabled', '拒收名单': 'Blocked senders', '邮箱满了': 'Mailbox full',
+  'IMAP：密码错误或账号不存在': 'IMAP: wrong password or unknown account', 'IMAP：账号已停用': 'IMAP: account disabled', 'IMAP 客户端': 'IMAP client',
+  '转发的邮件': 'Forwarded message', '密码': 'Password', '显示名称': 'Display name',
+  // 转发服务说明
+  '打开 Cloudflare': 'Open Cloudflare', 'API 令牌': 'API Tokens', '，点击「创建令牌 → 从头开始 → 从 Account 策略开始」': ' → Create Token → Create Custom Token (Account)',
+  '勾选两项权限：「电子邮件路由地址 → 编辑」和「帐户设置 → 读取」': 'Permissions: Email Routing Addresses → Edit, Account Settings → Read',
+  '创建后复制令牌，粘贴到上方并保存': 'Copy the token, paste it above and save',
+  '转发地址保存后会自动提交到 Cloudflare，对方点击验证邮件即可生效。': 'Addresses are submitted to Cloudflare automatically and start working once verified.',
+  '如需更换，输入新的 API Token': 'Enter a new token to replace it', '以 re_ 开头': 'Starts with re_', '输入新的 Bot Token': 'Enter a new bot token',
+  // 账号
+  '停用这个账号（不能登录，发来的信会被退回）': 'Disable (cannot sign in; incoming mail bounces)', '存储上限（MB）': 'Storage limit (MB)', '每天发信上限（封）': 'Daily limit',
+  '暂无别名或群组': 'No aliases or groups', '暂无记录': 'No logs', '类型': 'Type',
+  // 存储
+  '每天自动执行一次，删除后无法恢复。': 'Runs daily. Deleted mail cannot be recovered.',
+  // IMAP
+  '网关地址': 'Gateway host', 'IMAP 服务': 'IMAP',
+  // 读信
+  '已挡住外部图片，它们可能用来追踪你是否读过这封信。': 'Remote images blocked.', '显示图片': 'Show images', '验证码': 'Code',
+  // 设置
+  '转发后保留本地副本': 'Keep a copy', '发信服务未启用': 'Outbound mail is off', '发信服务未启用，': 'Outbound mail is off.',
+  '客户端中删除的邮件移至垃圾箱，在垃圾箱中删除为彻底删除。不支持新建文件夹。': 'Deleted mail goes to Trash. Custom folders are not supported.',
+  '本服务不提供 IMAP/POP3。请在「转发设置」中转发至 Gmail、QQ 邮箱等，再在客户端中添加该邮箱。': 'IMAP/POP3 is not available. Forward mail to Gmail or another provider and add that account to your client.',
+  '本邮箱的登录密码': 'Your sign-in password', '暂不可用': 'Unavailable', '未配置域名': 'No domain configured',
   '转发到': 'Forwards to', '收件数': 'Received', '发件数': 'Sent', '收件': 'Received', '发件': 'Sent',
   '可直接用以下格式收信：': 'Receive at', '任意前缀均可收信：': 'Catch-all:', '任意名称': 'anything',
   'Resend 免费额度每天 100 封，所有账号共用。': 'Resend free tier: 100/day, shared.',
@@ -204,6 +228,13 @@ const EN = {
 
 // 带变量的句子:{0}{1} 是变量,变量本身如果是中文也会继续翻译
 const PATTERNS = [
+  // 记录详情:具体的放前面(带「失败」的要在不带的前面)
+  ['通过发信服务转发到 {0} 失败：{1}', 'Forward to {0} via Resend failed: {1}'], ['通过发信服务转发到 {0} 失败:{1}', 'Forward to {0} via Resend failed: {1}'],
+  ['转发到 {0} 失败：站内信需要发信服务才能转发', 'Forward to {0} failed: internal mail needs Resend'],
+  ['转发到 {0} 失败：{1}', 'Forward to {0} failed: {1}'], ['转发到 {0} 失败:{1}', 'Forward to {0} failed: {1}'],
+  ['通过发信服务转发到 {0}', 'Forwarded to {0} via Resend'],
+  ['Telegram 推送失败：{0}', 'Telegram push failed: {0}'], ['Telegram 推送失败:{0}', 'Telegram push failed: {0}'],
+  ['Webhook 推送失败：{0}', 'Webhook failed: {0}'], ['IMAP 客户端：{0}', 'IMAP client: {0}'],
   ['共 {0} 封', '{0}'], ['{0} 个 · {1}', '{0} · {1}'], ['{0} 封新邮件', '{0} new messages'], ['{0} 到期', 'Expires {0}'],
   ['{0} 已通过验证', '{0} is verified'], ['· 别名 {0}', '· alias {0}'], ['不改({0})', 'Keep ({0})'], ['仅支持以下域名：{0}', 'Only {0}'],
   ['共 {0} 封邮件。免费额度 10 GB，超出部分按 $0.015 / GB / 月计费。{1}', '{0} messages · 10 GB free, then $0.015/GB/month. {1}'],
@@ -231,7 +262,9 @@ const PATTERNS = [
   ['Cloudflare 账户：{0} · API Token …{1}', 'Cloudflare account: {0} · API token …{1}'], ['{0}无效，请输入 0–{1} 之间的整数', '{0} is invalid. Enter a whole number from 0 to {1}.'],
   ['@{0} · 已绑定 {1} 个账号', '@{0} · {1} users'], ['收信 {0} · 发信 {1}', 'Received {0} · Sent {1}'],
   ['{0} 起', 'From {0}'], ['截至 {0}', 'Until {0}'],
-  ['别名与群组 {0}', '{0} aliases'], ['全部 {0}', 'All {0}'], ['正常 {0}', 'Active {0}'], ['已停用 {0}', 'Disabled {0}'], ['管理员 {0}', 'Admins {0}'],
+  ['别名与群组 {0}', '{0} aliases'],
+  ['· 版本 {0}', '· v{0}'], ['已用 {0}%，建议开启保留期限。', '{0}% used. Consider turning on retention.'], ['最近连接 {0}', 'Last connected {0}'],
+  ['在 {0},{1} 写道:', 'On {0}, {1} wrote:'], ['全部 {0}', 'All {0}'], ['正常 {0}', 'Active {0}'], ['已停用 {0}', 'Disabled {0}'], ['管理员 {0}', 'Admins {0}'],
   ['使用中 {0}', 'Active {0}'], ['已过期 {0}', 'Expired {0}'], ['最近 {0}', 'Last {0}'], ['{0} · 别名 {1}', '{0} · {1}'],
   ['共 {0} 封邮件。免费额度 10 GB，超出部分按 $0.015 / GB / 月计费。', '{0} messages · 10 GB free, then $0.015/GB/month'],
 ];

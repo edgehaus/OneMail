@@ -1,4 +1,5 @@
 // OneMail · 写信、草稿
+import { t } from './i18n.js';
 import { $, $$, api, esc, fmtAddr, fmtDate, state, toast } from './core.js';
 import { loadList } from './list.js';
 import { head } from './ui.js';
@@ -10,7 +11,7 @@ $('#composeBtn').onclick = () => openCompose('new');
 cf.files.onchange = () => { $('#fileNames').textContent = [...cf.files.files].map((f) => f.name).join(', '); };
 
 function quote(m) {
-  const head = `\n\n\n在 ${fmtDate(m.date, true)},${fmtAddr({ name: m.from_name, address: m.from_addr })} 写道:\n`;
+  const head = `\n\n\n${t(`在 ${fmtDate(m.date, true)},${fmtAddr({ name: m.from_name, address: m.from_addr })} 写道:`)}\n`;
   let t = m.text;
   if (!t && m.html) { const d = document.createElement('div'); d.innerHTML = m.html.replace(/<(script|style)[\s\S]*?<\/\1>/gi, ''); t = d.innerText; }
   return head + (t || '').split('\n').map((l) => '> ' + l).join('\n');
@@ -44,8 +45,8 @@ function openCompose(kind, m) {
     const subj = m.subject || '';
     if (kind === 'forward') {
       cf.subject.value = /^(fwd?|转发)\s*[:：]/i.test(subj) ? subj : 'Fwd: ' + subj;
-      cf.text.value = sig + '\n\n---------- 转发的邮件 ----------\n' +
-        `发件人：${fmtAddr({ name: m.from_name, address: m.from_addr })}\n日期：${fmtDate(m.date, true)}\n主题：${subj}\n收件人：${m.to.map(fmtAddr).join(', ')}\n` +
+      cf.text.value = sig + `\n\n---------- ${t('转发的邮件')} ----------\n` +
+        `${t('发件人')}: ${fmtAddr({ name: m.from_name, address: m.from_addr })}\n${t('日期')}: ${fmtDate(m.date, true)}\n${t('主题')}: ${subj}\n${t('收件人')}: ${m.to.map(fmtAddr).join(', ')}\n` +
         quote(m).replace(/^\n+[^\n]*\n/, '\n');
       if (m.attachments.length) $('#fileNames').textContent = '(原信附件不会自动带上)';
     } else {

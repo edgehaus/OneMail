@@ -1,4 +1,5 @@
 // OneMail · 管理中心
+import { t } from './i18n.js';
 import { cf } from './compose.js';
 import { $, $$, DAY_MS, DEFAULT_LOGO, ago, api, applyBrand, avatar, badge, brandName, copyText, esc, fmtDate, fmtSize, icon, page, state, toast } from './core.js';
 import { searchEl } from './list.js';
@@ -519,7 +520,7 @@ function batchDialog(domain, reload) {
   }, '开始创建');
   $('#batchCsv').onclick = () => {
     const q = (v) => `"${String(v).replace(/"/g, '""')}"`;
-    const csv = '﻿地址,密码,显示名称,结果\n' + results.map((r) => [r.address, r.result === '成功' ? r.password : '', r.name, r.result].map(q).join(',')).join('\n');
+    const csv = '﻿' + ['地址', '密码', '显示名称', '结果'].map(t).join(',') + '\n' + results.map((r) => [r.address, r.result === '成功' ? r.password : '', r.name, t(r.result)].map(q).join(',')).join('\n');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
     a.download = `mail-accounts-${new Date().toISOString().slice(0, 10)}.csv`;
