@@ -168,6 +168,8 @@ button.primary:hover { background: var(--accent-hover); border-color: var(--acce
 .seg input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .seg span { display: block; padding: 2px 12px; border-radius: 2px; color: var(--text-2); }
 .seg input:checked + span { background: var(--selected); color: var(--text); font-weight: 600; }
+.seg input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: -2px; }
+.seg-lg span { padding: 5px 20px; }
 
 /* 带后缀的地址输入:local@域名 */
 .addr-input { display: flex; align-items: center; height: var(--h); border: 1px solid var(--line); border-bottom-color: var(--line-strong); border-radius: var(--r); background: var(--surface); overflow: hidden; }

@@ -36,10 +36,7 @@ async function pageSettings(tab = 'account') {
     lang: `
     <section class="panel" id="langPanel">
       <h2>语言</h2>
-      <div class="choice">
-        <label class="radio-card"><input type="radio" name="ui_lang" value="zh" ${isEn ? '' : 'checked'}><span><strong>中文</strong></span></label>
-        <label class="radio-card"><input type="radio" name="ui_lang" value="en" ${isEn ? 'checked' : ''}><span><strong>English</strong></span></label>
-      </div>
+      <div class="seg seg-lg"><label><input type="radio" name="ui_lang" value="zh" ${isEn ? '' : 'checked'}><span>中文</span></label><label><input type="radio" name="ui_lang" value="en" ${isEn ? 'checked' : ''}><span>English</span></label></div>
     </section>`,
     security: `
     <form class="panel" id="pwForm2">
