@@ -23,7 +23,7 @@ const EN = {
   '一次最多 500 个': 'Up to 500 at a time', '上传失败': 'Upload failed', '服务器内部错误': 'Internal server error', '未登录': 'Not signed in',
   '登录已失效': 'Session expired', '需要管理员权限': 'Admin access required', '请使用 https 访问': 'Please use https',
 
-  '语言': 'Language',
+  '语言': 'Language', '界面语言': 'Display language',
   // 记录详情(服务端写入)
   '密码不对或没有这个账号': 'Wrong password or unknown account', '账号已停用': 'Account disabled', '拒收名单': 'Blocked senders', '邮箱满了': 'Mailbox full',
   'IMAP：密码错误或账号不存在': 'IMAP: wrong password or unknown account', 'IMAP：账号已停用': 'IMAP: account disabled', 'IMAP 客户端': 'IMAP client',
