@@ -7,8 +7,8 @@ import { fwdModeField, head, openPage, togglePanel, wire, wireToggle } from './u
 
 // ---------- 个人设置：分类标签页，和管理中心同一种结构 ----------
 const SETTINGS_TABS = [
-  ['account', '账户', 'user'], ['security', '安全', 'shield'], ['forward', '转发设置', 'forward'],
-  ['autoreply', '自动回复', 'autoreply'], ['notify', '通知', 'bell'], ['client', '客户端', 'devices'], ['lang', '语言', 'globe'],
+  ['account', '账户', 'user'], ['lang', '语言', 'globe'], ['security', '安全', 'shield'], ['forward', '转发设置', 'forward'],
+  ['autoreply', '自动回复', 'autoreply'], ['notify', '通知', 'bell'], ['client', '客户端', 'devices'],
 ];
 async function pageSettings(tab = 'account') {
   // 「客户端」只在管理员启用 IMAP 服务后出现:没有 IMAP 时客户端收不到信,配置没有意义
@@ -34,11 +34,13 @@ async function pageSettings(tab = 'account') {
       <div class="actions"><button class="primary" type="submit">保存</button></div>
     </form>`,
     lang: `
-    <form class="panel" id="langForm">
+    <section class="panel" id="langPanel">
       <h2>语言</h2>
-      <label>界面语言<select name="ui_lang"><option value="zh" ${isEn ? '' : 'selected'}>中文</option><option value="en" ${isEn ? 'selected' : ''}>English</option></select></label>
-      <div class="actions"><button class="primary" type="submit">保存</button></div>
-    </form>`,
+      <div class="choice">
+        <label class="radio-card"><input type="radio" name="ui_lang" value="zh" ${isEn ? '' : 'checked'}><span><strong>中文</strong></span></label>
+        <label class="radio-card"><input type="radio" name="ui_lang" value="en" ${isEn ? 'checked' : ''}><span><strong>English</strong></span></label>
+      </div>
+    </section>`,
     security: `
     <form class="panel" id="pwForm2">
       <h2>修改密码</h2>
@@ -133,12 +135,8 @@ async function pageSettings(tab = 'account') {
       toast('已保存'); if (form.dataset.reload) pageSettings(form.dataset.reload);
     } catch (x) { toast(x.message, 'err'); }
   }));
-  // 语言只存在本机,不提交到服务器
-  if ($('#langForm')) $('#langForm').onsubmit = (e) => {
-    e.preventDefault();
-    const v = e.target.ui_lang.value;
-    if (v !== lang) setLang(v); else toast('已保存');
-  };
+  // 语言只存在本机,选中即生效
+  $$('#langPanel input', page).forEach((r) => (r.onchange = () => { if (r.value !== lang) setLang(r.value); }));
   if ($('#pwForm2')) $('#pwForm2').onsubmit = async (e) => {
     e.preventDefault();
     const f = new FormData(e.target);
