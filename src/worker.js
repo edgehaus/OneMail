@@ -2,7 +2,7 @@ import {
   hashPassword, verifyPassword, makeSessionCookie, clearCookie, getSessionUser,
   checkLocked, recordFail, clearFail,
 } from './auth.js';
-import { receive, sendMail, allLocal, snippetOf, textToHtml, addLog } from './mail.js';
+import { receive, sendMail, allLocal, snippetOf, textToHtml, richHtml, addLog } from './mail.js';
 import { extra, fromAddresses, brandRoutes } from './routes.js';
 import { withConfig, isConfigured, runSetup, getSetting, saveSetting } from './config.js';
 import { tgWebhook } from './telegram.js';
@@ -112,6 +112,26 @@ async function api(request, env, url) {
     // 启用了 IMAP 网关时，客户端设置页显示收信服务器
     if (env.IMAP_ON && env.IMAP_HOST) out.imap = { host: env.IMAP_HOST.split(':')[0], port: Number(env.IMAP_HOST.split(':')[1]) || 993 };
     return json(out);
+  }
+
+  // 写信时的收件人补全:最近来往过的地址,发出去的权重更高
+  if (path === '/contacts' && method === 'GET') {
+    const mine = new Set([user.address, ...(await fromAddresses(env, user))]);
+    const map = new Map();
+    const add = (address, name, w, date) => {
+      address = String(address || '').toLowerCase();
+      if (!address || mine.has(address) || /^(no-?reply|mailer-daemon|postmaster)@/.test(address)) return;
+      const c = map.get(address) || { address, name: '', n: 0, at: 0 };
+      if (name && !c.name) c.name = name;
+      c.n += w; c.at = Math.max(c.at, date);
+      map.set(address, c);
+    };
+    const sent = await env.DB.prepare(`SELECT to_json, cc_json, date FROM messages WHERE mailbox = ? AND folder = 'sent' ORDER BY date DESC LIMIT 500`).bind(user.address).all();
+    for (const r of sent.results) for (const a of [...JSON.parse(r.to_json || '[]'), ...JSON.parse(r.cc_json || '[]')]) add(a.address, a.name, 3, r.date);
+    const got = await env.DB.prepare(`SELECT from_addr, MAX(from_name) AS name, COUNT(*) AS n, MAX(date) AS at FROM messages WHERE mailbox = ? AND folder IN ('inbox', 'trash') AND from_addr != '' GROUP BY from_addr ORDER BY at DESC LIMIT 500`).bind(user.address).all();
+    for (const r of got.results) add(r.from_addr, r.name, r.n, r.at);
+    const list = [...map.values()].sort((a, b) => b.n - a.n || b.at - a.at).slice(0, 300).map(({ address, name }) => ({ address, name }));
+    return json({ contacts: list });
   }
 
   if (path === '/counts' && method === 'GET') {
@@ -273,8 +293,9 @@ async function api(request, env, url) {
     if (!allLocal(env, all) && !env.RESEND_API_KEY && !env.EMAIL) return err('发信服务未启用，目前只能发给本站地址');
     const subject = String(fd.get('subject') || '').slice(0, 500);
     const text = String(fd.get('text') || '');
+    const rich = String(fd.get('html') || '');
     const files = fd.getAll('files').filter((f) => f && typeof f === 'object' && f.size > 0);
-    let total = text.length;
+    let total = text.length + rich.length;
     const attachments = [];
     for (const f of files) {
       total += f.size;
@@ -309,7 +330,8 @@ async function api(request, env, url) {
       if (n >= lim.send_limit) return err(`已达每日发信上限（${lim.send_limit} 封），请明日再试或联系管理员`, 429);
     }
     const fromUser = await env.DB.prepare('SELECT name FROM users WHERE address = ?').bind(fromAddr).first();
-    const html = textToHtml(text);
+    // 写信框是富文本:页面传来 html;老客户端只传 text
+    const html = rich ? richHtml(rich) : textToHtml(text);
     let outId, failed = [];
     try {
       ({ id: outId, failed } = await sendMail(env, {
@@ -336,7 +358,7 @@ async function api(request, env, url) {
       await env.BUCKET.put(`att/${id}/${i}`, a.bytes, { httpMetadata: { contentType: a.type } });
       attach.push({ i, filename: a.filename, type: a.type, size: a.bytes.byteLength, cid: null, inline: false });
     }
-    await env.BUCKET.put(`body/${id}.json`, JSON.stringify({ text, html: '' }));
+    await env.BUCKET.put(`body/${id}.json`, JSON.stringify({ text, html: rich ? html : '' }));
     await env.DB.prepare(
       `INSERT INTO messages (id, mailbox, folder, message_id, in_reply_to, refs, from_addr, from_name, to_json, cc_json,
          subject, snippet, attach_json, has_attach, size, seen, date)

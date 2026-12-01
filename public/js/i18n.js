@@ -24,6 +24,10 @@ const EN = {
   '登录已失效': 'Session expired', '需要管理员权限': 'Admin access required', '请使用 https 访问': 'Please use https',
 
   '语言': 'Language', '界面语言': 'Display language',
+  '链接地址': 'Link URL', '移除': 'Remove', '原信附件过大，未全部带上': 'Some attachments were too large to include', '原信附件未能带上': 'Couldn’t include the original attachments',
+  '放弃这封邮件？': 'Discard this message?', '全屏': 'Full screen', '退出全屏': 'Exit full screen', '这封邮件没有主题，仍要发送吗？': 'Send without a subject?',
+  '松开即可添加附件': 'Drop files to attach', '加粗': 'Bold', '斜体': 'Italic', '下划线': 'Underline', '删除线': 'Strikethrough', '项目符号': 'Bulleted list', '编号': 'Numbered list',
+  '引用': 'Quote', '插入链接': 'Insert link', '清除格式': 'Clear formatting',
   // 记录详情(服务端写入)
   '密码不对或没有这个账号': 'Wrong password or unknown account', '账号已停用': 'Account disabled', '拒收名单': 'Blocked senders', '邮箱满了': 'Mailbox full',
   'IMAP：密码错误或账号不存在': 'IMAP: wrong password or unknown account', 'IMAP：账号已停用': 'IMAP: account disabled', 'IMAP 客户端': 'IMAP client',
@@ -288,7 +292,7 @@ export function t(s) {
 }
 
 // 不翻译的区域:邮件内容、用户填写的内容
-const SKIP = '.item-main, .r-head h2, .r-meta strong, .r-body, textarea, code, .who-cell strong, [data-raw]';
+const SKIP = '.editor, .rc, .suggest, .ca-name, .item-main, .r-head h2, .r-meta strong, .r-body, textarea, code, .who-cell strong, [data-raw]';
 const ATTRS = ['placeholder', 'title', 'aria-label'];
 function tr(node) {
   if (node.nodeType === 3) {

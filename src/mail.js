@@ -289,6 +289,11 @@ const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>'
 export const textToHtml = (t) =>
   `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:14px;line-height:1.6;white-space:pre-wrap">${esc(t)}</div>`;
 
+// 写信框里的富文本:套上统一字体;引用块给个左边线,收件方客户端不认 class
+export const richHtml = (h) =>
+  `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:14px;line-height:1.6">${
+    h.replace(/<blockquote>/g, '<blockquote style="margin:0 0 0 .8ex;padding-left:1ex;border-left:2px solid #ccc;color:#555">')}</div>`;
+
 function b64(bytes) {
   let s = '';
   for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));

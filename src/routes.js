@@ -278,7 +278,7 @@ export async function extra(path, method, request, env, user, url) {
     const list = (k) => String(fd.get(k) || '').split(/[,;，；\s]+/).map((x) => x.trim().toLowerCase()).filter(Boolean).map((address) => ({ name: '', address }));
     const text = String(fd.get('text') || '');
     const subject = String(fd.get('subject') || '').slice(0, 500);
-    const meta = { from: lower(fd.get('from')) || user.address, bcc: list('bcc'), reply_to_id: String(fd.get('reply_to_id') || '') };
+    const meta = { from: lower(fd.get('from')) || user.address, bcc: list('bcc'), reply_to_id: String(fd.get('reply_to_id') || ''), html: String(fd.get('html') || '').slice(0, 2000000) };
     await env.BUCKET.put(`body/${id}.json`, JSON.stringify({ text, html: '', draft: meta }));
     await env.BUCKET.delete(`raw/${id}.eml`); // IMAP 读过的旧版原文作废
     await env.DB.prepare(

@@ -462,15 +462,50 @@ dialog::backdrop { background: rgb(20 22 30 / .45); }
 #editErr { margin-top: var(--s3); }
 #editForm .dlg-foot { justify-content: flex-end; margin-top: var(--s6); }
 /* 写信弹窗:宽 760,无内边距,上方一行行字段 */
-dialog.compose { width: min(760px, calc(100vw - 32px)); padding: 0; overflow: hidden; }
-.compose form { display: grid; }
-.compose .dlg-head { margin: 0; height: var(--h-bar); padding: 0 var(--s2) 0 20px; border-bottom: 1px solid var(--line-soft); }
+dialog.compose { width: min(800px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 0; overflow: hidden; }
+dialog.compose.max { width: calc(100vw - 48px); max-width: none; height: calc(100vh - 48px); }
+.compose form { display: flex; flex-direction: column; height: 100%; max-height: inherit; }
+.compose .dlg-head { flex: none; margin: 0; height: var(--h-bar); padding: 0 var(--s2) 0 20px; border-bottom: 1px solid var(--line-soft); }
 .compose .dlg-head strong { font-size: var(--fs-md); }
-.row { display: grid; grid-template-columns: 56px 1fr; align-items: center; gap: var(--s2); padding: 0 20px; border-bottom: 1px solid var(--line-soft); color: var(--muted); }
+.dlg-acts { display: flex; gap: 2px; }
+.dlg-acts .ic { width: 18px; height: 18px; }
+.row { position: relative; flex: none; display: grid; grid-template-columns: 56px 1fr; align-items: center; gap: var(--s2); padding: 0 20px; border-bottom: 1px solid var(--line-soft); color: var(--muted); }
 .row input, .row select { height: 44px; padding: 0; border: none; border-radius: 0; background: transparent; box-shadow: none !important; }
-.compose textarea { min-height: 300px; padding: var(--s4) 20px; border: none; border-radius: 0; background: transparent; line-height: 1.7; box-shadow: none !important; }
-.compose .dlg-foot { padding: var(--s3) 20px var(--s4); border-top: 1px solid var(--line-soft); }
-#fileNames { max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); }
+/* 收件人:标签 + 输入框 */
+.rcpt-row { grid-template-columns: 56px 1fr auto; }
+.to-box { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-height: 44px; padding: 6px 0; cursor: text; }
+.to-box .rcpt-in { flex: 1; min-width: 120px; height: 28px; }
+.rc { display: inline-flex; align-items: center; gap: 2px; max-width: 280px; height: 26px; padding: 0 2px 0 10px; border-radius: 13px; background: var(--chip); color: var(--text); font-size: var(--fs-sm); }
+.rc > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rc button { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; min-width: 0; padding: 0; border: none; border-radius: 50%; background: none; color: var(--muted); }
+.rc button:hover { background: var(--selected); color: var(--text); }
+.rc button .ic { width: 12px; height: 12px; }
+.rc.bad { background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); }
+.cc-links { display: flex; gap: var(--s3); font-size: var(--fs-sm); }
+.cc-links a { color: var(--muted); cursor: pointer; }
+.cc-links a:hover { color: var(--accent-ink); }
+.suggest { position: absolute; left: 84px; top: calc(100% - 4px); z-index: 5; width: min(420px, calc(100% - 104px)); padding: 4px 0; border: 1px solid var(--line-soft); border-radius: var(--r-lg); background: var(--raised); box-shadow: var(--shadow-menu); }
+.sg { display: flex; align-items: baseline; gap: var(--s2); padding: 7px 12px; color: var(--muted); font-size: var(--fs-sm); cursor: pointer; white-space: nowrap; overflow: hidden; }
+.sg strong { color: var(--text); font-weight: 400; font-size: var(--fs-md); }
+.sg span { overflow: hidden; text-overflow: ellipsis; }
+.sg.on { background: var(--hover); }
+/* 格式工具栏 + 正文 */
+.fmt-bar { flex: none; display: flex; align-items: center; gap: 2px; padding: 4px 16px; border-bottom: 1px solid var(--line-soft); overflow-x: auto; }
+.fmt-bar .icon-btn.on { background: var(--selected); color: var(--text); }
+.fmt-sep { flex: none; width: 1px; height: 16px; margin: 0 6px; background: var(--line-soft); }
+.editor { flex: 1 1 auto; min-height: 280px; max-height: 52vh; padding: var(--s4) 20px; overflow-y: auto; outline: none; line-height: 1.7; word-wrap: break-word; }
+dialog.compose.max .editor { max-height: none; min-height: 0; }
+.editor blockquote { margin: 0 0 0 .8ex; padding-left: 1ex; border-left: 2px solid var(--line); color: var(--muted); }
+.editor ul, .editor ol { margin: 0; padding-left: 24px; }
+.editor a { color: var(--accent-ink); }
+/* 附件 */
+.cmp-atts { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); padding: var(--s2) 20px; border-top: 1px solid var(--line-soft); }
+.ca { display: inline-flex; align-items: center; gap: var(--s2); max-width: 300px; height: 32px; padding: 0 2px 0 10px; border: 1px solid var(--line-soft); border-radius: var(--r); font-size: var(--fs-sm); }
+.ca-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ca .muted { flex: none; font-size: var(--fs-xs); }
+.drop-hint { display: none; }
+dialog.compose.dragging .drop-hint { position: absolute; inset: 8px; z-index: 6; display: flex; align-items: center; justify-content: center; gap: var(--s2); border: 2px dashed var(--accent); border-radius: var(--r-lg); background: color-mix(in srgb, var(--raised) 88%, transparent); color: var(--accent-ink); font-size: var(--fs-lg); pointer-events: none; }
+.compose .dlg-foot { flex: none; padding: var(--s3) 20px var(--s4); border-top: 1px solid var(--line-soft); }
 
 /* 提示条 */
 .toast { position: fixed; left: 50%; top: calc(56px + var(--s4)); z-index: 60; display: flex; align-items: center; gap: var(--s2); max-width: min(480px, calc(100vw - 32px)); min-height: 40px; padding: var(--s2) var(--s4); border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); color: var(--text); font-size: var(--fs-md); line-height: var(--lh-md); box-shadow: var(--shadow-menu); opacity: 0; transform: translate(-50%, -8px); pointer-events: none; transition: opacity .2s, transform .2s; }
@@ -510,7 +545,10 @@ dialog.compose { width: min(760px, calc(100vw - 32px)); padding: 0; overflow: hi
   .notice { margin: var(--s1) var(--s4) var(--s2); }
   .atts { padding: 0 var(--s4) 20px; }
   .row { grid-template-columns: 48px 1fr; padding: 0 14px; }
-  .compose textarea { min-height: 220px; padding: 14px; }
+  .editor { min-height: 200px; padding: 14px; }
+  .rcpt-row { grid-template-columns: 48px 1fr auto; }
+  .suggest { left: 14px; width: calc(100% - 28px); }
+  .fmt-bar, .cmp-atts { padding-left: 10px; padding-right: 10px; }
   .compose .dlg-foot { padding: var(--s3) 14px; }
   dialog { padding: 20px var(--s4); }
   .mobile-only { display: inline-flex; }

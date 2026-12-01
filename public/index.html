@@ -98,18 +98,34 @@
 
 <dialog id="composeDlg" class="compose">
   <form id="composeForm" method="dialog">
-    <div class="dlg-head"><strong id="composeTitle">写信</strong><button type="button" class="icon-btn" data-close aria-label="关闭"><i data-i="x"></i></button></div>
+    <div class="dlg-head"><strong id="composeTitle">写信</strong><span class="dlg-acts"><button type="button" class="icon-btn" id="cmpMax" title="全屏"><i data-i="maximize"></i></button><button type="button" class="icon-btn" id="cmpClose" aria-label="关闭"><i data-i="x"></i></button></span></div>
     <label class="row hidden" id="fromRow">发件人<select name="from" id="fromSel"></select></label>
-    <label class="row">收件人<input name="to" placeholder="多个地址用逗号分开" required></label>
-    <label class="row">抄送<input name="cc"></label>
-    <label class="row">密送<input name="bcc"></label>
-    <label class="row">主题<input name="subject"></label>
-    <textarea name="text" rows="14"></textarea>
+    <div class="row rcpt-row" data-field="to"><span>收件人</span><div class="to-box"></div><span class="cc-links"><a data-show="cc">抄送</a><a data-show="bcc">密送</a></span></div>
+    <div class="row rcpt-row hidden" data-field="cc"><span>抄送</span><div class="to-box"></div></div>
+    <div class="row rcpt-row hidden" data-field="bcc"><span>密送</span><div class="to-box"></div></div>
+    <label class="row">主题<input name="subject" autocomplete="off"></label>
+    <div class="fmt-bar" role="toolbar">
+      <button type="button" class="icon-btn xs" data-cmd="bold" title="加粗"><i data-i="bold"></i></button>
+      <button type="button" class="icon-btn xs" data-cmd="italic" title="斜体"><i data-i="italic"></i></button>
+      <button type="button" class="icon-btn xs" data-cmd="underline" title="下划线"><i data-i="underline"></i></button>
+      <button type="button" class="icon-btn xs" data-cmd="strikeThrough" title="删除线"><i data-i="strike"></i></button>
+      <span class="fmt-sep"></span>
+      <button type="button" class="icon-btn xs" data-cmd="insertUnorderedList" title="项目符号"><i data-i="list"></i></button>
+      <button type="button" class="icon-btn xs" data-cmd="insertOrderedList" title="编号"><i data-i="listnum"></i></button>
+      <button type="button" class="icon-btn xs" data-cmd="quote" title="引用"><i data-i="quote"></i></button>
+      <span class="fmt-sep"></span>
+      <button type="button" class="icon-btn xs" data-cmd="link" title="插入链接"><i data-i="link"></i></button>
+      <button type="button" class="icon-btn xs" data-cmd="removeFormat" title="清除格式"><i data-i="clearfmt"></i></button>
+    </div>
+    <div id="editor" class="editor" contenteditable="true" role="textbox" aria-multiline="true" spellcheck="false"></div>
+    <div id="cmpAtts" class="cmp-atts hidden"></div>
+    <div class="drop-hint"><i data-i="clip"></i>松开即可添加附件</div>
+    <input type="hidden" name="to"><input type="hidden" name="cc"><input type="hidden" name="bcc">
+    <input type="hidden" name="text"><input type="hidden" name="html">
     <input type="hidden" name="reply_to_id">
     <input type="hidden" name="draft_id">
     <div class="dlg-foot">
-      <label class="file-btn"><i data-i="clip"></i>添加附件<input type="file" name="files" multiple hidden></label>
-      <span id="fileNames" class="muted"></span>
+      <label class="file-btn"><i data-i="clip"></i>添加附件<input type="file" id="fileInput" multiple hidden></label>
       <span class="spacer"></span>
       <span class="error" id="sendErr"></span>
       <button type="button" id="draftBtn">存草稿</button>

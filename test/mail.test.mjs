@@ -68,6 +68,22 @@ test('站内信:不需要发信服务,直接进对方收件箱', async () => {
   assert.ok(sent.data.items.some((m) => m.subject === 'internal-1'));
 });
 
+test('富文本正文:对方收到 html,已发送里也保留;联系人里有对方', async () => {
+  const fd = new FormData();
+  fd.set('to', 'admin@test.dev'); fd.set('subject', 'rich-1'); fd.set('text', 'hello bold'); fd.set('html', '<div>hello <b>bold</b></div><blockquote><div>q</div></blockquote>');
+  const r = await site.req('/api/send', { method: 'POST', cookie: hans, body: fd });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  const got = (await inbox(site.admin)).items.find((m) => m.subject === 'rich-1');
+  const full = (await site.req(`/api/messages/${got.id}`, { cookie: site.admin })).data;
+  assert.match(full.html, /<b>bold<\/b>/);
+  assert.match(full.html, /<blockquote style=/);
+  const sent = (await site.req('/api/messages?folder=sent', { cookie: hans })).data.items.find((m) => m.subject === 'rich-1');
+  assert.match((await site.req(`/api/messages/${sent.id}`, { cookie: hans })).data.html, /<b>bold<\/b>/);
+  const c = (await site.req('/api/contacts', { cookie: hans })).data.contacts;
+  assert.ok(c.some((x) => x.address === 'admin@test.dev'));
+  assert.ok(!c.some((x) => x.address === 'hans@test.dev'));
+});
+
 test('没有发信服务时:发给外部地址给出明确提示', async () => {
   const fd = new FormData();
   fd.set('to', 'someone@gmail.com'); fd.set('subject', 'ext'); fd.set('text', 'x');
