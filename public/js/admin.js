@@ -279,27 +279,25 @@ const ADMIN = {
     const b = await api('/brand');
     el.innerHTML = `<div class="narrow-col">
       <form class="panel" id="brandName">
-        <div><h2>自定义名称</h2><p class="hint">显示在登录页、左上角和浏览器标签</p></div>
-        <div class="set-row">
-          <span class="set-k">Logo</span>
-          <div class="set-v">
-            <span class="logo ${b.logo ? 'has-img' : ''}">${b.logo ? `<img src="${esc(b.logo)}" alt="">` : DEFAULT_LOGO}</span>
-            <label class="file-btn bordered">${icon('upload')}上传<input type="file" id="logoFile" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" hidden></label>
-            ${b.logo ? '<button type="button" class="lnk" id="logoDel">恢复默认</button>' : ''}
-          </div>
+        <div class="brand-row">
+          <span class="logo ${b.logo ? 'has-img' : ''}">${b.logo ? `<img src="${esc(b.logo)}" alt="">` : DEFAULT_LOGO}</span>
+          <div class="t-title"><h2>自定义名称</h2><p class="hint">${esc(b.name || 'OneMail')} · <span>显示在登录页、左上角和浏览器标签</span></p></div>
+          <button type="button" class="lnk" id="brandEdit">修改</button>
         </div>
-        <div class="set-row">
-          <span class="set-k">名称</span>
-          <div class="set-v">
-            <input name="name" value="${esc(b.name)}" maxlength="40" placeholder="OneMail" aria-label="名称">
-            <button class="primary hidden" type="submit" id="brandSave">保存</button>
+        <div class="t-body hidden" id="brandBody">
+          <div class="tools">
+            <label class="file-btn bordered">${icon('upload')}更换 Logo<input type="file" id="logoFile" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" hidden></label>
+            ${b.logo ? '<button type="button" id="logoDel">恢复默认</button>' : ''}
           </div>
+          <label>名称<input name="name" value="${esc(b.name)}" maxlength="40" placeholder="OneMail"></label>
+          <div class="actions"><button class="primary" type="submit">保存</button><button type="button" id="brandCancel">取消</button></div>
         </div>
       </form>
     </div>`;
     const refresh = async () => { applyBrand(await api('/brand')); await ADMIN.brand(el); };
-    const nameIn = $('#brandName').name;
-    nameIn.oninput = () => $('#brandSave').classList.toggle('hidden', nameIn.value.trim() === (b.name || ''));
+    const fold = (open) => { $('#brandBody').classList.toggle('hidden', !open); $('#brandEdit').classList.toggle('hidden', open); };
+    $('#brandEdit').onclick = () => { fold(true); $('#brandName').name.focus(); };
+    $('#brandCancel').onclick = () => fold(false);
     $('#brandName').onsubmit = async (e) => {
       e.preventDefault();
       try { await api('/admin/brand', { method: 'POST', json: { name: e.target.name.value.trim() } }); toast('已保存'); await refresh(); } catch (x) { toast(x.message, 'err'); }
