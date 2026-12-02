@@ -351,7 +351,12 @@ export async function extra(path, method, request, env, user, url) {
       recv_24h: await one(`SELECT COUNT(*) AS n FROM messages WHERE folder NOT IN ('sent', 'drafts') AND date > ?`, now - DAY),
       sent_24h: await one(`SELECT COUNT(*) AS n FROM messages WHERE folder = 'sent' AND date > ?`, now - DAY),
       rejects_7d: await one(`SELECT COUNT(*) AS n FROM logs WHERE kind = 'reject' AND at > ?`, now - 7 * DAY),
-      fwd_fail_7d: await one(`SELECT COUNT(*) AS n FROM logs WHERE kind = 'forward_fail' AND at > ?`, now - 7 * DAY),
+      // 只报还没恢复的：当前转发目标最近一次转发是失败的
+      fwd_broken: (await env.DB.prepare(
+        `SELECT DISTINCT u.fwd_to AS addr FROM users u JOIN logs l ON l.id = (
+           SELECT id FROM logs WHERE kind IN ('forward', 'forward_fail') AND instr(detail, '转发到 ' || u.fwd_to) > 0 ORDER BY at DESC, id DESC LIMIT 1)
+         WHERE u.fwd_to != '' AND l.kind = 'forward_fail' AND l.at > ?`
+      ).bind(now - 7 * DAY).all()).results.map((r) => r.addr),
       top: top.results,
       senders: senders.results,
       days: days.results,

@@ -170,7 +170,7 @@ const EN = {
   '账号': 'Users', '24 小时收信': 'Received (24h)', '24 小时发信': 'Sent (24h)', '7 天退信': 'Bounced (7d)', '全部正常': 'All active',
   '最近 14 天收发': 'Last 14 days', '最近 14 天每天收信、发信数量': 'Mail received and sent per day over the last 14 days', '查看数据': 'Data',
   '收信最多的地址': 'Top recipients', '最近 30 天': 'Last 30 days', '常见发件人': 'Top senders', '/ 100 封': '/ 100',
-  '查看记录': 'View logs', '发信服务未启用，当前仅支持收信。': 'Outbound mail is off.',
+  '查看记录': 'View logs', '查看': 'View', '发信服务未启用，当前仅支持收信。': 'Outbound mail is off.',
   // 账号
   '新建账号': 'Add user', '批量创建': 'Import', '批量创建账号': 'Import users', '搜索账号': 'Search users', '管理员': 'Admin',
   '最近登录': 'Last login', '按最近登录': 'Last login', '按用量': 'Storage', '按收信': 'Received', '按发信': 'Sent', '按名称': 'Name',
@@ -259,7 +259,8 @@ const PATTERNS = [
   ['当前 API Key …{0}', 'Current API key …{0}'], ['成员地址格式无效：{0}', 'Invalid member address: {0}'], ['推送失败：{0}', 'Push failed: {0}'],
   ['收件人：{0}', 'To: {0}'], ['抄送：{0}', 'Cc: {0}'], ['投递到：{0}', 'Delivered to: {0}'], ['收件地址不存在或已停用：{0}', 'Recipient not found or disabled: {0}'],
   ['无法提交到 Cloudflare：{0}', 'Could not submit to Cloudflare: {0}'], ['显示更多（还有 {0} 个）', 'Show {0} more'],
-  ['最近 7 天有 {0} 次转发失败，可能是目标地址未在 Cloudflare 完成验证。', '{0} forwarding failures in the last 7 days'],
+  ['转发到 {0} 失败', 'Forwarding to {0} failed'],
+  ['{0} 个转发地址失败', 'Forwarding failed for {0} addresses'],
   ['最近转发 {0}', 'Last forwarded {0}'], ['最近连接 {0}{1}', 'Last connected {0}{1}'], ['机器人 @{0}', 'Bot @{0}'], ['格式无效：{0}', 'Invalid entry: {0}'],
   ['正在创建 {0}/{1}…', 'Creating {0}/{1}…'], ['每天上限 {0}', '{0}/day'], ['永久删除 {0} 封邮件？删除后无法恢复。', 'Delete {0} messages forever?'],
   ['测试邮件发送失败：{0}', 'Test email failed: {0}'], ['登录 {0}', 'Sign in to {0}'], ['确认删除 {0}？已收到的邮件将保留。', 'Delete {0}? Received mail is kept.'],

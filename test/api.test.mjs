@@ -65,3 +65,16 @@ test('草稿:附件随草稿保存,再次保存整组替换', async () => {
   m = (await site.req('/api/messages/' + r.data.id, { cookie: amy })).data;
   assert.deepEqual(m.attachments.map((a) => a.filename), ['c.txt']);
 });
+
+test('概览只提示还没恢复的转发失败', async () => {
+  const db = site.env.DB.db;
+  db.prepare(`UPDATE users SET fwd_to = 'out@gmail.test' WHERE address = 'amy@test.dev'`).run();
+  const log = (kind, detail, at) => db.prepare('INSERT INTO logs (at, kind, actor, target, detail, ip) VALUES (?, ?, ?, ?, ?, ?)').run(at, kind, 'x@y.z', 'amy@test.dev', detail, '');
+  const broken = async () => (await site.req('/api/admin/overview', { cookie: site.admin })).data.fwd_broken;
+  assert.deepEqual(await broken(), []);
+  log('forward_fail', '转发到 out@gmail.test 失败：not verified', Date.now() - 2000);
+  log('forward_fail', '转发到 old@gmail.test 失败：not verified', Date.now() - 2000);
+  assert.deepEqual(await broken(), ['out@gmail.test']);
+  log('forward', '转发到 out@gmail.test', Date.now() - 1000);
+  assert.deepEqual(await broken(), []);
+});

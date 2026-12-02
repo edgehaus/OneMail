@@ -45,7 +45,8 @@ const ADMIN = {
     const tile = (k, v, sub = '') => `<div class="blk tile"><div class="muted sm">${k}</div><div class="tile-v">${v}</div>${sub ? `<div class="muted sm">${sub}</div>` : ''}</div>`;
     const alerts = [];
     if (!o.can_send) alerts.push(`<div class="blk alert">${icon('send')}<span>发信服务未启用，目前只能发给本站地址。</span><a data-goto="send">前往设置</a></div>`);
-    if (o.fwd_fail_7d) alerts.push(`<div class="blk alert bad">${icon('forward')}<span>最近 7 天有 ${o.fwd_fail_7d} 次转发失败，可能是目标地址未在 Cloudflare 完成验证。</span><a data-goto="logs">查看记录</a></div>`);
+    const fb = o.fwd_broken || [];
+    if (fb.length) alerts.push(`<div class="blk alert bad">${icon('forward')}<span>${fb.length === 1 ? `转发到 ${esc(fb[0])} 失败` : `${fb.length} 个转发地址失败`}</span><a data-goto="logs">查看</a></div>`);
     el.innerHTML = `${alerts.join('')}
       <div class="tiles">
         ${tile('账号', o.users, o.disabled ? `${o.disabled} 个已停用` : '全部正常')}
