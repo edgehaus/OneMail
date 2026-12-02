@@ -281,7 +281,7 @@ const ADMIN = {
       <form class="panel" id="brandName">
         <div class="brand-row">
           <span class="logo ${b.logo ? 'has-img' : ''}">${b.logo ? `<img src="${esc(b.logo)}" alt="">` : DEFAULT_LOGO}</span>
-          <div class="t-title"><h2>品牌</h2><p class="hint">${esc(b.name || 'OneMail')}</p></div>
+          <div class="t-title"><h2>网站名称和 Logo</h2><p class="hint">${esc(b.name || 'OneMail')} · <span>显示在登录页、左上角和浏览器标签</span></p></div>
           <button type="button" class="lnk" id="brandEdit">修改</button>
         </div>
         <div class="t-body hidden" id="brandBody">
@@ -358,10 +358,10 @@ const ADMIN = {
     const on = r.source === 'settings' || r.source === 'secret';
     const domain = esc((state.me.domains || [])[0] || '');
     const desc = r.source === 'cloudflare'
-      ? '通过 Resend 发信。未启用时使用 Cloudflare Email Sending'
-      : '通过 Resend 发信';
-    const summary = `${badge('ok', '已连接')}API Key …${esc(r.tail)}${r.source === 'secret' ? ' · Worker Secret' : ''}`;
-    el.innerHTML = `<div class="narrow-col">${togglePanel({ id: 'sendPanel', tag: 'form', title: 'Resend', on, locked: r.source === 'secret', desc, summary, edit: '更换', body: `
+      ? '用 Resend 发往外部邮箱。未启用时使用 Cloudflare Email Sending'
+      : '用 Resend 发往外部邮箱，未启用时只能发给本站地址';
+    const summary = `${badge('ok', '已连接')}<span>用 Resend 发往外部邮箱</span> · API Key …${esc(r.tail)}${r.source === 'secret' ? ' · Worker Secret' : ''}`;
+    el.innerHTML = `<div class="narrow-col">${togglePanel({ id: 'sendPanel', tag: 'form', title: '发信服务', on, locked: r.source === 'secret', desc, summary, edit: '更换', body: `
       ${r.source === 'secret' ? '' : `<label>API Key<input name="key" type="password" autocomplete="off" required
         placeholder="re_…"></label>
       <p class="hint"><span>在 Resend 验证域名后创建 API Key</span> · <a href="https://resend.com/domains" target="_blank" rel="noopener">resend.com</a></p>
