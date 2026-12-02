@@ -1,8 +1,33 @@
-# OneMail: one domain, unlimited mailboxes
+<div align="center">
 
-[中文](README.md) | English
+<img src="docs/logo.svg" width="96" height="96" alt="OneMail">
 
-A webmail that runs entirely on Cloudflare. Mail sent to `anything@your-domain` lands in your web inbox. No server needed, and personal use fits within Cloudflare's free tier.
+<h1>OneMail</h1>
+
+<p><b>One domain, unlimited mailboxes · Webmail that runs on Cloudflare</b></p>
+
+<p>
+  <a href="https://workers.cloudflare.com"><img src="https://img.shields.io/badge/Cloudflare-Workers-F38020?logo=cloudflare&logoColor=white" alt="Cloudflare Workers"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/edgehaus/onemail?color=4c1" alt="MIT"></a>
+  <a href="https://github.com/edgehaus/onemail/stargazers"><img src="https://img.shields.io/github/stars/edgehaus/onemail?style=flat&logo=github" alt="Stars"></a>
+  <a href="https://github.com/edgehaus/onemail/commits/main"><img src="https://img.shields.io/github/last-commit/edgehaus/onemail" alt="Last commit"></a>
+</p>
+
+<p>
+  <a href="#one-click-deploy-no-command-line">Deploy guide</a> ·
+  <a href="#api">API</a> ·
+  English | <a href="README.md">简体中文</a>
+</p>
+
+<a href="https://deploy.workers.cloudflare.com/?url=https://github.com/edgehaus/onemail"><img src="https://deploy.workers.cloudflare.com/button" alt="Deploy to Cloudflare"></a>
+
+</div>
+
+## Overview
+
+Mail sent to `anything@your-domain` lands in your web inbox. No server needed, and personal use fits within Cloudflare's free tier.
+
+## Features
 
 - **Receive at any address**: any prefix `@your-domain` works. Each message shows which address it was sent to, and you can filter by address
 - **Temporary addresses**: write any prefix when signing up and it receives mail; after its first message it appears in the temporary address list, where you can add a note, set an expiry or disable it (later mail bounces). Where this mail goes is one global setting: the admin mailbox by default, or a custom mailbox such as Gmail. Admins can turn off "receive at any prefix"; then only temporary addresses you created receive mail

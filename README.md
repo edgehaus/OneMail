@@ -1,8 +1,33 @@
-# OneMail:一个域名,无数个邮箱
+<div align="center">
 
-中文 | [English](README.en.md)
+<img src="docs/logo.svg" width="96" height="96" alt="OneMail">
 
-部署在 Cloudflare 上的网页邮箱。发给 `任意名字@你的域名` 的信都会进你的网页邮箱,不用服务器,个人使用在 Cloudflare 免费额度内。
+<h1>OneMail</h1>
+
+<p><b>一个域名，无数个邮箱 · 部署在 Cloudflare 上的网页邮箱</b></p>
+
+<p>
+  <a href="https://workers.cloudflare.com"><img src="https://img.shields.io/badge/Cloudflare-Workers-F38020?logo=cloudflare&logoColor=white" alt="Cloudflare Workers"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/edgehaus/onemail?color=4c1" alt="MIT"></a>
+  <a href="https://github.com/edgehaus/onemail/stargazers"><img src="https://img.shields.io/github/stars/edgehaus/onemail?style=flat&logo=github" alt="Stars"></a>
+  <a href="https://github.com/edgehaus/onemail/commits/main"><img src="https://img.shields.io/github/last-commit/edgehaus/onemail" alt="Last commit"></a>
+</p>
+
+<p>
+  <a href="#网页一键部署不用命令行">部署文档</a> ·
+  <a href="#api">API</a> ·
+  <a href="README.en.md">English</a> | 简体中文
+</p>
+
+<a href="https://deploy.workers.cloudflare.com/?url=https://github.com/edgehaus/onemail"><img src="https://deploy.workers.cloudflare.com/button" alt="Deploy to Cloudflare"></a>
+
+</div>
+
+## 项目简介
+
+发给 `任意名字@你的域名` 的信都会进你的网页邮箱。不用服务器，个人使用在 Cloudflare 免费额度内。
+
+## 功能
 
 - **任意地址收信**:随便写一个前缀 `@你的域名` 都能收到,列表里标出每封信是发给哪个地址的,可以按地址筛选
 - **临时邮箱**:注册网站时随便写一个前缀就能收信,收到第一封后自动出现在临时邮箱列表,可以写备注、设有效期,不想要了一键停用(之后的信直接退回)。收到的信去哪是一个全局设置:默认管理员邮箱,也可以改成 Gmail、QQ 邮箱等自定义邮箱。管理员可以关掉「任意前缀收信」,关掉后只有新建过的临时地址能收信
