@@ -17,7 +17,7 @@ const EN = {
   '详情': 'Details', '状态': 'Status', '操作': 'Actions', '更多操作': 'More actions', '选择': 'Select', '全选': 'Select all', '全部': 'All', '返回': 'Back',
   '刷新': 'Refresh', '已刷新': 'Refreshed', '已保存': 'Saved', '保存失败': 'Save failed', '已删除': 'Deleted', '已创建': 'Created', '已清除': 'Cleared',
   '加载中…': 'Loading…', '加载更多': 'Load more', '暂无数据': 'No data', '不限': 'Unlimited', '永久': 'Never', '今天': 'Today', '时间': 'Time', '日期': 'Date',
-  '名称': 'Name', '地址': 'Address', '域名': 'Domain', '备注': 'Note', '用量': 'Usage', '存储': 'Storage', '个': '', '封': '', '条': '', '共': 'Total',
+  '名称': 'Name', '上传': 'Upload', '地址': 'Address', '域名': 'Domain', '备注': 'Note', '用量': 'Usage', '存储': 'Storage', '个': '', '封': '', '条': '', '共': 'Total',
   '菜单': 'Menu', '展开或收起菜单': 'Toggle menu', '换一个': 'Shuffle', '随机生成一个': 'Generate one', '即将推出': 'Coming soon', '暂未开放': 'Not available yet',
   '复制失败，请手动选择复制': 'Copy failed', '请至少写一行': 'Enter at least one line', '最多 500 条': 'Up to 500 entries',
   '一次最多 500 个': 'Up to 500 at a time', '上传失败': 'Upload failed', '服务器内部错误': 'Internal server error', '未登录': 'Not signed in',

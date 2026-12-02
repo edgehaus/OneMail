@@ -769,6 +769,11 @@ label.off input:disabled { color: var(--muted); cursor: not-allowed; }
 .trow .t-body .actions { margin: 0; padding: 0; border: none; }
 .usage-line { display: flex; align-items: baseline; gap: var(--s2); }
 .usage-line .meter { flex: 1; max-width: 320px; align-self: center; }
-.brand-row { display: flex; align-items: center; gap: var(--s3); max-width: none !important; }
-.brand-row .logo { width: 40px; height: 40px; }
-.brand-row .t-title { flex: 1; }
+.set-row { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; gap: var(--s4); padding-top: var(--s4); border-top: 1px solid var(--line-soft); max-width: none !important; }
+.set-k { color: var(--text-2); }
+.set-v { display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; min-height: var(--h); }
+.set-v input { flex: 1; max-width: 320px; }
+.set-v .logo { width: 48px; height: 48px; }
+.set-v .logo svg { width: 24px; height: 24px; }
+.set-v .lnk { margin: 0; }
+@media (max-width: 600px) { .set-row { grid-template-columns: 64px minmax(0, 1fr); } }
