@@ -1,0 +1,67 @@
+// API 令牌、取验证码接口、草稿附件
+import { test, before } from 'node:test';
+import assert from 'node:assert/strict';
+import { makeSite } from './helpers.mjs';
+
+let site, amy;
+before(async () => {
+  site = await makeSite();
+  await site.req('/api/admin/users', { method: 'POST', cookie: site.admin, json: { address: 'amy@test.dev', name: 'Amy', password: 'amy-pass-12345' } });
+  amy = await site.login('amy@test.dev', 'amy-pass-12345');
+});
+// 用令牌请求:不带 cookie,也不带 X-Mail
+const bearer = (token, path, opt = {}) => site.req(path, { ...opt, headers: { 'X-Mail': '', Authorization: 'Bearer ' + token } });
+
+test('API 令牌:创建、使用、不能管理令牌、删除后失效', async () => {
+  const r = await site.req('/api/tokens', { method: 'POST', cookie: amy, json: { name: 'script' } });
+  assert.equal(r.status, 200);
+  const { token, id } = r.data;
+  assert.match(token, /^om_/);
+  const list = (await site.req('/api/tokens', { cookie: amy })).data.tokens;
+  assert.equal(list.length, 1);
+  assert.ok(!JSON.stringify(list).includes(token), '列表里不能有明文');
+
+  assert.equal((await bearer(token, '/api/messages?folder=inbox')).status, 200);
+  assert.equal((await bearer(token, '/api/tokens')).status, 403);
+  assert.equal((await bearer('om_' + 'x'.repeat(30), '/api/messages')).status, 401);
+
+  // 用令牌发信,不需要 X-Mail
+  const fd = new FormData();
+  fd.set('to', 'admin@test.dev'); fd.set('subject', 'via-token'); fd.set('text', 'hi');
+  assert.equal((await bearer(token, '/api/send', { method: 'POST', body: fd })).status, 200);
+
+  await site.req('/api/tokens/' + id, { method: 'DELETE', cookie: amy });
+  assert.equal((await bearer(token, '/api/messages')).status, 401);
+});
+
+test('最新验证码:按收件地址和时间筛选', async () => {
+  const { token } = (await site.req('/api/tokens', { method: 'POST', cookie: amy, json: {} })).data;
+  assert.equal((await bearer(token, '/api/codes/latest')).status, 404);
+  const t0 = Date.now() - 1000;
+  await site.mail({ to: 'amy@test.dev', subject: 'Your code', text: 'Your verification code is 551203.' });
+  const r = await bearer(token, `/api/codes/latest?since=${t0}`);
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.equal(r.data.code, '551203');
+  assert.equal(r.data.to, 'amy@test.dev');
+  assert.equal((await bearer(token, '/api/codes/latest?to=other@test.dev')).status, 404);
+});
+
+test('草稿:附件随草稿保存,再次保存整组替换', async () => {
+  const fd = new FormData();
+  fd.set('to', 'admin@test.dev'); fd.set('subject', 'draft-att'); fd.set('text', 'x');
+  fd.append('files', new File(['aaa'], 'a.txt', { type: 'text/plain' }));
+  fd.append('files', new File(['bbbb'], 'b.txt', { type: 'text/plain' }));
+  const r = await site.req('/api/drafts', { method: 'POST', cookie: amy, body: fd });
+  assert.equal(r.status, 200);
+  let m = (await site.req('/api/messages/' + r.data.id, { cookie: amy })).data;
+  assert.deepEqual(m.attachments.map((a) => a.filename), ['a.txt', 'b.txt']);
+  const att = await site.req(`/api/messages/${r.data.id}/att/1`, { cookie: amy });
+  assert.equal(att.data, 'bbbb');
+
+  const fd2 = new FormData();
+  fd2.set('draft_id', r.data.id); fd2.set('to', 'admin@test.dev'); fd2.set('subject', 'draft-att'); fd2.set('text', 'x');
+  fd2.append('files', new File(['cc'], 'c.txt'));
+  await site.req('/api/drafts', { method: 'POST', cookie: amy, body: fd2 });
+  m = (await site.req('/api/messages/' + r.data.id, { cookie: amy })).data;
+  assert.deepEqual(m.attachments.map((a) => a.filename), ['c.txt']);
+});

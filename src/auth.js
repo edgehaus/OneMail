@@ -70,6 +70,25 @@ export async function userFromToken(env, token) {
   return user;
 }
 
+// ---------- API 令牌:Authorization: Bearer om_… ----------
+const sha256 = async (s) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(s)))].map((b) => b.toString(16).padStart(2, '0')).join('');
+export const bearerOf = (request) => (/^Bearer\s+(om_[\w-]{20,})$/.exec(request.headers.get('Authorization') || '') || [])[1] || null;
+
+export async function newApiToken() {
+  const token = 'om_' + b64u(crypto.getRandomValues(new Uint8Array(24)));
+  return { token, hash: await sha256(token), hint: token.slice(0, 7) + '…' + token.slice(-4) };
+}
+
+export async function userFromApiToken(env, token) {
+  const row = await env.DB.prepare('SELECT id, user_id, last_used FROM api_tokens WHERE hash = ?').bind(await sha256(token)).first();
+  if (!row) return null;
+  const user = await env.DB.prepare('SELECT id, address, name, is_admin, session_ver, disabled FROM users WHERE id = ?').bind(row.user_id).first();
+  if (!user || user.disabled) return null;
+  // 最近使用时间:一分钟内不重复写
+  if (Date.now() - row.last_used > 60000) await env.DB.prepare('UPDATE api_tokens SET last_used = ? WHERE id = ?').bind(Date.now(), row.id).run();
+  return { ...user, via_token: true };
+}
+
 // 同一 IP 或同一账号连续失败 5 次,锁 15 分钟
 const MAX_FAIL = 5;
 const LOCK_MS = 15 * 60 * 1000;

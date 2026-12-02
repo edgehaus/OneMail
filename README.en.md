@@ -10,6 +10,7 @@ A webmail that runs entirely on Cloudflare. Mail sent to `anything@your-domain` 
 - **Full mail features**: compose, reply, forward, drafts, signature, auto-reply, forwarding to an external mailbox; replies default to the address the mail was sent to
 - **Admin console**: overview stats, accounts (disable, storage quota, daily send limit, password reset, sign out everywhere), receiving rules, sending, forwarding, notifications, storage (mail retention, default quota for new accounts), branding, and login / delivery / sending logs. All site-wide settings live in the admin console; 设置 (Settings) only holds personal ones
 - **Verification codes**: codes are shown right in the message list and in notifications, one click to copy; rule-based, with optional Workers AI assist
+- **API**: personal tokens to fetch the latest code, read and send mail
 - **New-mail notifications**: Telegram (with an "open mail" button), Webhook (Bark-compatible) and browser notifications; the web app checks for new mail every 30 seconds
 - **Internal mail**: mail between accounts on your domain is delivered directly, without a sending service
 - **Block list**: mail from listed addresses or domains is rejected
@@ -100,6 +101,22 @@ Users can choose whether to include a text preview and whether to push newslette
 - **Webhook**: each user sets a URL under 设置 → 通知 (Settings → Notifications). New mail is POSTed as JSON (`title`, `body`, `from`, `subject`, `code`, `url`, ...). For Bark, use `https://api.day.app/YOUR_KEY`; codes are auto-copied.
 - **Browser notifications**: turn on under 设置 → 通知; applies to the current browser while the page is open (background tabs included).
 - **Block list**: 管理中心 → 收信规则, one address or domain per line; a domain also matches its subdomains.
+
+## API
+
+Create a token under Settings → API and send it as `Authorization: Bearer om_…`.
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/codes/latest?to=&since=&wait=30` | Latest verification code; waits up to `wait` seconds (max 30) |
+| `GET /api/messages?folder=inbox&q=` | List messages |
+| `GET /api/messages/{id}` | Get a message |
+| `POST /api/send` | Send (form fields `to` `cc` `bcc` `subject` `text` `html` `files`) |
+| `POST /api/admin/users` | Create a user (admin token) |
+
+```bash
+curl -H "Authorization: Bearer om_…" "https://mail.example.com/api/codes/latest?wait=30"
+```
 
 ## Using Foxmail / Outlook
 

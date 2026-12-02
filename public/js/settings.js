@@ -1,6 +1,6 @@
 // OneMail · 个人设置
 import { isEn, lang, setLang } from './i18n.js';
-import { $, $$, DAY_MS, api, copyText, esc, fmtDay, fmtSize, icon, page, state, toast } from './core.js';
+import { $, $$, DAY_MS, api, copyText, esc, fmtDate, fmtDay, fmtSize, icon, page, state, toast } from './core.js';
 import { browserPanel, fwdStatusPanel, hookPanel, tgPanel, wireNotify } from './notify.js';
 import { clientPanel } from './temp.js';
 import { fwdModeField, head, openPage, togglePanel, wire, wireToggle } from './ui.js';
@@ -8,13 +8,40 @@ import { fwdModeField, head, openPage, togglePanel, wire, wireToggle } from './u
 // ---------- 个人设置：分类标签页，和管理中心同一种结构 ----------
 const SETTINGS_TABS = [
   ['account', '账户', 'user'], ['lang', '语言', 'globe'], ['security', '安全', 'shield'], ['forward', '转发设置', 'forward'],
-  ['autoreply', '自动回复', 'autoreply'], ['notify', '通知', 'bell'], ['client', '客户端', 'devices'],
+  ['autoreply', '自动回复', 'autoreply'], ['notify', '通知', 'bell'], ['client', '客户端', 'devices'], ['api', 'API', 'code'],
 ];
+
+// API 令牌
+function apiPanel(tokens) {
+  const base = location.origin + '/api';
+  const rows = tokens.map((k) => `<tr><td>${esc(k.name || '—')}</td><td><code>${esc(k.hint)}</code></td><td>${fmtDate(k.created_at)}</td><td>${k.last_used ? fmtDate(k.last_used) : '—'}</td>
+    <td class="op"><button type="button" class="icon-btn xs danger" data-del-token="${esc(k.id)}" title="删除">${icon('trash')}</button></td></tr>`).join('');
+  return `
+    <section class="panel">
+      <h2>API 令牌</h2>
+      <form class="inline-form" id="tokenForm"><input name="name" placeholder="名称，例如 脚本" maxlength="60" autocomplete="off"><button class="primary" type="submit">${icon('plus')}生成令牌</button></form>
+      <div class="token-new hidden" id="tokenNew"><code id="tokenVal"></code><button type="button" id="tokenCopy">${icon('copy')}复制</button><span class="muted sm">只显示这一次</span></div>
+      ${tokens.length ? `<div class="table-wrap"><table class="tbl mini"><thead><tr><th>名称</th><th>令牌</th><th>创建时间</th><th>最近使用</th><th class="op"></th></tr></thead><tbody>${rows}</tbody></table></div>` : ''}
+    </section>
+    <section class="panel">
+      <h2>接口</h2>
+      <table class="tbl mini api-ref"><tbody>
+        <tr><td><code>GET /codes/latest?to=&amp;wait=30</code></td><td>最新验证码</td></tr>
+        <tr><td><code>GET /messages?folder=inbox&amp;q=</code></td><td>邮件列表</td></tr>
+        <tr><td><code>GET /messages/{id}</code></td><td>邮件详情</td></tr>
+        <tr><td><code>POST /send</code></td><td>发信</td></tr>
+        ${state.me.is_admin ? '<tr><td><code>POST /admin/users</code></td><td>新建用户</td></tr>' : ''}
+      </tbody></table>
+      <pre class="api-eg"><code>curl -H "Authorization: Bearer om_…" \\
+  "${esc(base)}/codes/latest?wait=30"</code></pre>
+    </section>`;
+}
 async function pageSettings(tab = 'account') {
   // 「客户端」只在管理员启用 IMAP 服务后出现:没有 IMAP 时客户端收不到信,配置没有意义
   const tabs = SETTINGS_TABS.filter((t) => (!t[3] || state.me.is_admin) && (t[0] !== 'client' || state.me.imap) && (t[0] !== 'forward' || state.me.fwd_on));
   if (!tabs.some((t) => t[0] === tab)) tab = 'account';
   const s = await api('/settings');
+  const tokens = tab === 'api' ? (await api('/tokens')).tokens : [];
   const pct = s.quota_mb ? Math.min(100, (s.used / (s.quota_mb * 1048576)) * 100) : 0;
   const body = {
     account: `
@@ -63,6 +90,7 @@ async function pageSettings(tab = 'account') {
       <div class="actions"><button class="primary" type="submit">保存</button></div>
     </form>`,
     client: clientPanel(),
+    api: apiPanel(tokens),
     notify: tgPanel(s) + hookPanel(s) + browserPanel(),
   }[tab];
   page.innerHTML = `<div class="pg-col">${head('设置')}
@@ -131,6 +159,20 @@ async function pageSettings(tab = 'account') {
       await api('/settings', { method: 'POST', json: j }); state.me = await api('/me');
       toast('已保存'); if (form.dataset.reload) pageSettings(form.dataset.reload);
     } catch (x) { toast(x.message, 'err'); }
+  }));
+  if ($('#tokenForm')) $('#tokenForm').onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+      const { token } = await api('/tokens', { method: 'POST', json: { name: e.target.name.value } });
+      await pageSettings('api');
+      $('#tokenVal').textContent = token;
+      $('#tokenNew').classList.remove('hidden');
+      $('#tokenCopy').onclick = () => copyText(token);
+    } catch (x) { toast(x.message, 'err'); }
+  };
+  $$('[data-del-token]', page).forEach((b) => (b.onclick = async () => {
+    if (!confirm('删除后使用该令牌的程序将无法访问。确认删除？')) return;
+    try { await api('/tokens/' + b.dataset.delToken, { method: 'DELETE' }); pageSettings('api'); } catch (x) { toast(x.message, 'err'); }
   }));
   // 语言只存在本机,选中即生效
   $$('#langPanel input', page).forEach((r) => (r.onchange = () => { if (r.value !== lang) setLang(r.value); }));

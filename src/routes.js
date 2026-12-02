@@ -271,9 +271,22 @@ export async function extra(path, method, request, env, user, url) {
   if (path === '/drafts' && method === 'POST') {
     const fd = await request.formData();
     const id = String(fd.get('draft_id') || '') || crypto.randomUUID();
+    let old = null;
     if (fd.get('draft_id')) {
-      const d = await env.DB.prepare(`SELECT mailbox FROM messages WHERE id = ? AND folder = 'drafts'`).bind(id).first();
-      if (!d || d.mailbox !== user.address) return err('草稿不存在', 404);
+      old = await env.DB.prepare(`SELECT mailbox, attach_json FROM messages WHERE id = ? AND folder = 'drafts'`).bind(id).first();
+      if (!old || old.mailbox !== user.address) return err('草稿不存在', 404);
+    }
+    // 附件:每次保存整组替换
+    const files = fd.getAll('files').filter((f) => f && typeof f === 'object' && f.size > 0);
+    let bytes = 0;
+    for (const f of files) bytes += f.size;
+    if (bytes > 20 * 1048576) return err('附件总大小不能超过 20MB');
+    if (old) await env.BUCKET.delete(JSON.parse(old.attach_json || '[]').map((a) => `att/${id}/${a.i}`));
+    const attach = [];
+    for (const [i, f] of files.entries()) {
+      const type = f.type || 'application/octet-stream';
+      await env.BUCKET.put(`att/${id}/${i}`, await f.arrayBuffer(), { httpMetadata: { contentType: type } });
+      attach.push({ i, filename: f.name || 'file', type, size: f.size, cid: null, inline: false });
     }
     const list = (k) => String(fd.get(k) || '').split(/[,;，；\s]+/).map((x) => x.trim().toLowerCase()).filter(Boolean).map((address) => ({ name: '', address }));
     const text = String(fd.get('text') || '');
@@ -282,11 +295,13 @@ export async function extra(path, method, request, env, user, url) {
     await env.BUCKET.put(`body/${id}.json`, JSON.stringify({ text, html: '', draft: meta }));
     await env.BUCKET.delete(`raw/${id}.eml`); // IMAP 读过的旧版原文作废
     await env.DB.prepare(
-      `INSERT INTO messages (id, mailbox, folder, from_addr, from_name, to_json, cc_json, subject, snippet, size, seen, date)
-       VALUES (?, ?, 'drafts', ?, '', ?, ?, ?, ?, ?, 1, ?)
+      `INSERT INTO messages (id, mailbox, folder, from_addr, from_name, to_json, cc_json, subject, snippet, attach_json, has_attach, size, seen, date)
+       VALUES (?, ?, 'drafts', ?, '', ?, ?, ?, ?, ?, ?, ?, 1, ?)
        ON CONFLICT(id) DO UPDATE SET to_json = excluded.to_json, cc_json = excluded.cc_json, subject = excluded.subject,
-         snippet = excluded.snippet, size = excluded.size, date = excluded.date, from_addr = excluded.from_addr`
-    ).bind(id, user.address, meta.from, JSON.stringify(list('to')), JSON.stringify(list('cc')), subject, snippetOf(text, ''), text.length, Date.now()).run();
+         snippet = excluded.snippet, attach_json = excluded.attach_json, has_attach = excluded.has_attach,
+         size = excluded.size, date = excluded.date, from_addr = excluded.from_addr`
+    ).bind(id, user.address, meta.from, JSON.stringify(list('to')), JSON.stringify(list('cc')), subject, snippetOf(text, ''),
+      JSON.stringify(attach), attach.length ? 1 : 0, text.length + bytes, Date.now()).run();
     return json({ ok: true, id });
   }
 
@@ -418,6 +433,7 @@ export async function extra(path, method, request, env, user, url) {
       await env.DB.batch([
         env.DB.prepare('DELETE FROM users WHERE id = ?').bind(target.id),
         env.DB.prepare(`DELETE FROM addresses WHERE owner = ? AND kind IN ('alias', 'temp')`).bind(target.address),
+        env.DB.prepare('DELETE FROM api_tokens WHERE user_id = ?').bind(target.id),
       ]);
       return json({ ok: true });
     }

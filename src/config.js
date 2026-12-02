@@ -63,6 +63,10 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS idx_logs_at ON logs(kind, at DESC)`,
   `CREATE TABLE IF NOT EXISTS autoreply_seen (key TEXT PRIMARY KEY, at INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS tg_links (code TEXT PRIMARY KEY, user_id INTEGER NOT NULL, at INTEGER NOT NULL)`,
+  // API 令牌:只存哈希,明文只在创建时显示一次
+  `CREATE TABLE IF NOT EXISTS api_tokens (
+    id TEXT PRIMARY KEY, user_id INTEGER NOT NULL, name TEXT NOT NULL DEFAULT '', hash TEXT NOT NULL UNIQUE,
+    hint TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL, last_used INTEGER NOT NULL DEFAULT 0)`,
 ];
 
 // 老数据库升级时补上的列

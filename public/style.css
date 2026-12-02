@@ -749,3 +749,10 @@ label.off input:disabled { color: var(--muted); cursor: not-allowed; }
 @media (max-width: 760px) { .list-total { display: none; } }
 .lang-sw { display: flex; justify-content: center; gap: var(--s2); margin: 0; color: var(--muted); font-size: var(--fs-sm); }
 .lang-sw a { cursor: pointer; }
+
+/* API 令牌 */
+.token-new { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2); padding: var(--s3); border: 1px solid var(--accent); border-radius: var(--r); background: var(--accent-soft); }
+.token-new code { flex: 1; min-width: 0; font-family: var(--mono); font-size: var(--fs-sm); word-break: break-all; color: var(--text); }
+.api-ref td:first-child { width: 60%; }
+.api-ref code, .api-eg code { font-family: var(--mono); font-size: var(--fs-sm); }
+.api-eg { margin: 0; padding: var(--s3) var(--s4); border-radius: var(--r); background: var(--chip); overflow-x: auto; white-space: pre; }

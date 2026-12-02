@@ -10,6 +10,7 @@
 - **收发功能**:写信、回复、转发、草稿、签名、自动回复、转发到外部邮箱;回复时默认用收信的那个地址
 - **管理中心**:概览统计、账号管理(停用、存储上限、每天发信上限、重设密码、强制下线)、收信规则、发信设置、转发服务、通知服务、存储设置(邮件保留期限、新账号默认存储上限)、品牌设置、登录/收信/发信记录。全站设置都在管理中心,「设置」里只有个人的东西
 - **验证码识别**:验证码直接显示在邮件列表和推送里,点一下复制;常规格式用规则识别,可选用 Workers AI 辅助
+- **开放 API**:个人令牌,可以取最新验证码、读信、发信
 - **新邮件通知**:Telegram(带「打开邮件」按钮)、Webhook(兼容 Bark)、浏览器通知;网页每 30 秒自动收新信
 - **站内信**:本站账号之间互发直接投递,不经过发信服务,没开通发信也能用
 - **拒收名单**:来自指定地址或域名的信直接退回
@@ -100,6 +101,22 @@
 - **Webhook 推送**:每个人在「设置 → 通知」里填一个地址,新邮件到达时 POST 一段 JSON(`title`、`body`、`from`、`subject`、`code`、`url` 等)。Bark 直接填 `https://api.day.app/你的Key`,有验证码时会自动复制。
 - **浏览器通知**:「设置 → 通知」里打开,只对当前浏览器生效,网页开着(可以在后台)时弹出。
 - **拒收名单**:管理中心 → 收信规则,一行一个地址或域名,域名同时匹配子域名。
+
+## API
+
+在「设置 → API」生成令牌,请求时带上 `Authorization: Bearer om_…`。
+
+| 接口 | 用途 |
+|---|---|
+| `GET /api/codes/latest?to=&since=&wait=30` | 最新验证码,`wait` 秒内没有就等着(最多 30) |
+| `GET /api/messages?folder=inbox&q=` | 邮件列表 |
+| `GET /api/messages/{id}` | 邮件详情 |
+| `POST /api/send` | 发信(表单字段 `to` `cc` `bcc` `subject` `text` `html` `files`) |
+| `POST /api/admin/users` | 新建用户(管理员令牌) |
+
+```bash
+curl -H "Authorization: Bearer om_…" "https://mail.example.com/api/codes/latest?wait=30"
+```
 
 ## 在 Foxmail / Outlook 里使用
 

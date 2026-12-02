@@ -1,6 +1,6 @@
 import {
   hashPassword, verifyPassword, makeSessionCookie, clearCookie, getSessionUser,
-  checkLocked, recordFail, clearFail,
+  checkLocked, recordFail, clearFail, bearerOf, newApiToken, userFromApiToken,
 } from './auth.js';
 import { receive, sendMail, allLocal, snippetOf, textToHtml, richHtml, addLog } from './mail.js';
 import { extra, fromAddresses, brandRoutes } from './routes.js';
@@ -50,8 +50,9 @@ async function api(request, env, url) {
   const path = url.pathname.slice(4); // 去掉 /api
   const method = request.method;
 
-  // 改动类请求必须带这个头；跨站页面不能随便加自定义头，用来挡 CSRF
-  if (method !== 'GET' && request.headers.get('X-Mail') !== '1') return err('bad request', 403);
+  // 改动类请求必须带这个头；跨站页面不能随便加自定义头，用来挡 CSRF。API 令牌不靠 cookie,不需要
+  const bearer = bearerOf(request);
+  if (method !== 'GET' && !bearer && request.headers.get('X-Mail') !== '1') return err('bad request', 403);
 
   const br = await brandRoutes(path, method, env, url);
   if (br) return br;
@@ -98,8 +99,47 @@ async function api(request, env, url) {
     return json({ ok: true }, 200, { 'Set-Cookie': await makeSessionCookie(env, u) });
   }
 
-  const user = await getSessionUser(request, env);
-  if (!user) return err('未登录', 401);
+  const user = bearer ? await userFromApiToken(env, bearer) : await getSessionUser(request, env);
+  if (!user) return err(bearer ? '令牌无效' : '未登录', 401);
+  // 令牌不能管理令牌、改密码
+  if (user.via_token && (path.startsWith('/tokens') || path === '/password')) return err('该操作需要登录网页', 403);
+
+  // ---------- API 令牌 ----------
+  if (path === '/tokens' && method === 'GET') {
+    const r = await env.DB.prepare('SELECT id, name, hint, created_at, last_used FROM api_tokens WHERE user_id = ? ORDER BY created_at DESC').bind(user.id).all();
+    return json({ tokens: r.results });
+  }
+  if (path === '/tokens' && method === 'POST') {
+    const { name } = await request.json().catch(() => ({}));
+    const n = (await env.DB.prepare('SELECT COUNT(*) AS n FROM api_tokens WHERE user_id = ?').bind(user.id).first()).n;
+    if (n >= 20) return err('最多 20 个令牌');
+    const t = await newApiToken();
+    const id = crypto.randomUUID();
+    await env.DB.prepare('INSERT INTO api_tokens (id, user_id, name, hash, hint, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+      .bind(id, user.id, String(name || '').trim().slice(0, 60), t.hash, t.hint, Date.now()).run();
+    return json({ id, token: t.token });
+  }
+  const tm = path.match(/^\/tokens\/([\w-]+)$/);
+  if (tm && method === 'DELETE') {
+    await env.DB.prepare('DELETE FROM api_tokens WHERE id = ? AND user_id = ?').bind(tm[1], user.id).run();
+    return json({ ok: true });
+  }
+
+  // 最新验证码:to 按收件地址筛选,since 只看此时间之后,wait 最多等待秒数(≤ 30)
+  if (path === '/codes/latest' && method === 'GET') {
+    const to = (url.searchParams.get('to') || '').toLowerCase();
+    const since = Number(url.searchParams.get('since')) || 0;
+    const until = Date.now() + Math.min(30, Math.max(0, Number(url.searchParams.get('wait')) || 0)) * 1000;
+    const args = [user.address, since];
+    let where = `mailbox = ?1 AND folder != 'trash' AND code != '' AND date > ?2`;
+    if (to) { args.push(to); where += ' AND envelope_to = ?3'; }
+    for (;;) {
+      const m = await env.DB.prepare(`SELECT id, code, from_addr, from_name, envelope_to, subject, date FROM messages WHERE ${where} ORDER BY date DESC LIMIT 1`).bind(...args).first();
+      if (m) return json({ code: m.code, id: m.id, from: m.from_addr, from_name: m.from_name, to: m.envelope_to, subject: m.subject, date: m.date });
+      if (Date.now() + 2000 > until) return err('暂无验证码', 404);
+      await new Promise((r) => setTimeout(r, 2000));
+    }
+  }
 
   if (path === '/logout' && method === 'POST') return json({ ok: true }, 200, { 'Set-Cookie': clearCookie });
 

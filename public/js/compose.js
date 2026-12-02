@@ -322,7 +322,7 @@ function openCompose(kind, m) {
   setField('to', norm(to)); setField('cc', norm(cc)); setField('bcc', norm(bcc));
   ed.innerHTML = body;
   dlg.showModal();
-  if (kind === 'forward' && m.attachments.length) carryAttachments(m);
+  if ((kind === 'forward' || kind === 'draft') && m.attachments.length) carryAttachments(m).then(() => { if (kind === 'draft') snapshot = current(); });
   if (fields.to.list.length) { ed.focus(); const r = document.createRange(); r.setStart(ed, 0); r.collapse(true); getSelection().removeAllRanges(); getSelection().addRange(r); }
   else fields.to.input.focus();
   snapshot = current();
@@ -364,13 +364,13 @@ function formData() {
 
 $('#draftBtn').onclick = async () => {
   try {
-    const fd = formData(); fd.delete('files');
+    const fd = formData();
     const r = await fetch('/api/drafts', { method: 'POST', body: fd, headers: { 'X-Mail': '1' } });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || '保存失败');
     cf.draft_id.value = j.id;
     snapshot = current();
-    toast(files.length ? '草稿已保存（附件不会存进草稿）' : '草稿已保存');
+    toast('草稿已保存');
     if (state.folder === 'drafts') loadList();
   } catch (x) { $('#sendErr').textContent = x.message; }
 };

@@ -24,6 +24,10 @@ const EN = {
   '登录已失效': 'Session expired', '需要管理员权限': 'Admin access required', '请使用 https 访问': 'Please use https',
 
   '语言': 'Language', '界面语言': 'Display language',
+  'API 令牌': 'API tokens', '生成令牌': 'Generate token', '令牌': 'Token', '创建时间': 'Created', '最近使用': 'Last used', '只显示这一次': 'Shown only once',
+  '删除后使用该令牌的程序将无法访问。确认删除？': 'Apps using this token will lose access. Delete?', '接口': 'Endpoints', '最新验证码': 'Latest code', '邮件列表': 'List messages',
+  '邮件详情': 'Get message', '新建用户': 'Create user', '暂无验证码': 'No code yet', '最多 20 个令牌': 'Up to 20 tokens', '该操作需要登录网页': 'Sign in to the web app to do this',
+  '令牌无效': 'Invalid token', '名称，例如 脚本': 'Name, e.g. script',
   '链接地址': 'Link URL', '移除': 'Remove', '原信附件过大，未全部带上': 'Some attachments were too large to include', '原信附件未能带上': 'Couldn’t include the original attachments',
   '放弃这封邮件？': 'Discard this message?', '全屏': 'Full screen', '退出全屏': 'Exit full screen', '这封邮件没有主题，仍要发送吗？': 'Send without a subject?',
   '松开即可添加附件': 'Drop files to attach', '加粗': 'Bold', '斜体': 'Italic', '下划线': 'Underline', '删除线': 'Strikethrough', '项目符号': 'Bulleted list', '编号': 'Numbered list',
