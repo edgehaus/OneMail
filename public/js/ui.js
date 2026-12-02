@@ -183,19 +183,36 @@ function swField({ name, title, desc, on, off = false, body }) {
 }
 
 // 开关块:右上角一个开关;关着只显示标题和一句说明,打开才展开配置
-function togglePanel({ id, title, desc, on, body, tag = 'section', attrs = '', locked = false }) {
-  return `<${tag} class="panel tpanel" id="${id}" ${attrs}>
-    <div class="t-head"><div class="t-title"><h2>${title}</h2><p class="hint">${desc}</p></div>
-      <label class="switch" title="${locked ? '这里不能关闭' : on ? '关闭' : '打开'}"><input type="checkbox" data-toggle ${on ? 'checked' : ''} ${locked ? 'disabled' : ''}><span class="track"></span></label></div>
-    <div class="t-body ${on && body ? '' : 'hidden'}">${body}</div>
+// summary:已开启时显示的一行状态;有它时表单收起,点「edit」才展开。row:作为面板里的一行
+function togglePanel({ id, title, desc, on, body, tag = 'section', attrs = '', locked = false, summary = '', edit = '修改', row = false }) {
+  const folded = on && summary;
+  return `<${tag} class="${row ? 'trow' : 'panel tpanel'}" id="${id}" ${attrs}>
+    <div class="t-head"><div class="t-title"><h2>${title}</h2><p class="hint">${folded ? summary : desc}</p></div>
+      <div class="t-ctl">${folded && body && !locked ? `<button type="button" class="lnk" data-edit>${edit}</button>` : ''}
+      <label class="switch" title="${locked ? '这里不能关闭' : on ? '关闭' : '打开'}"><input type="checkbox" data-toggle ${on ? 'checked' : ''} ${locked ? 'disabled' : ''}><span class="track"></span></label></div></div>
+    <div class="t-body ${on && body && !folded ? '' : 'hidden'}">${body}</div>
   </${tag}>`;
 }
 // active:现在是不是已经开通;off():关闭(确认 + 保存),做了就返回 true
 function wireToggle(panel, { active, off } = {}) {
   if (!panel) return;
-  const cb = $('[data-toggle]', panel), bd = $('.t-body', panel);
+  const cb = $('[data-toggle]', panel), bd = $('.t-body', panel), ed = $('[data-edit]', panel);
+  const focus = () => $('input:not([type=checkbox]):not([type=radio]):not([disabled]), textarea', bd)?.focus();
+  if (ed) {
+    ed.onclick = () => {
+      bd.classList.remove('hidden'); ed.classList.add('hidden');
+      const acts = $('.actions', bd);
+      if (acts && !$('[data-fold]', acts)) {
+        const c = document.createElement('button');
+        c.type = 'button'; c.dataset.fold = ''; c.textContent = '取消';
+        c.onclick = () => { bd.classList.add('hidden'); ed.classList.remove('hidden'); };
+        acts.appendChild(c);
+      }
+      focus();
+    };
+  }
   cb.onchange = async () => {
-    if (cb.checked) { if (bd.innerHTML.trim()) bd.classList.remove('hidden'); $('input:not([type=checkbox]):not([type=radio]):not([disabled]), textarea', bd)?.focus(); return; }
+    if (cb.checked) { if (bd.innerHTML.trim()) bd.classList.remove('hidden'); focus(); return; }
     if (!active) { bd.classList.add('hidden'); return; }
     if (!off || !(await off())) cb.checked = true;
   };

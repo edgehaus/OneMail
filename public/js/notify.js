@@ -18,22 +18,22 @@ function tgBotForm(r) {
 function tgPanel(s) {
   const desc = '新邮件到达时推送至 Telegram';
   if (!s.tg_bot) return togglePanel({ id: 'tgUser', title: 'Telegram 通知', on: false, locked: true, body: '',
-    desc: state.me.is_admin ? '需先在「管理中心 → 通知服务」配置 Telegram 机器人' : '管理员尚未配置 Telegram 机器人' });
+    desc: state.me.is_admin ? '需先在「管理中心 → 通知」配置机器人' : '管理员尚未配置 Telegram 机器人' });
   if (!s.tg_bound) return togglePanel({ id: 'tgUser', title: 'Telegram 通知', desc, on: false, body: `
       <p class="hint">点击「绑定 Telegram」后，在机器人对话中点击「开始」完成绑定。</p>
       <div class="btn-row"><button class="primary" type="button" id="tgBind">绑定 Telegram</button></div>
       <p class="muted sm hidden" id="tgWait">等待 Telegram 确认，完成后页面将自动刷新。</p>` });
-  return togglePanel({ id: 'tgUser', tag: 'form', attrs: 'data-sec', title: 'Telegram 通知', desc, on: true, body: `
-      <p class="status-line">${badge('ok', '已绑定')}<span class="muted">机器人 @${esc(s.tg_bot)}</span></p>
+  return togglePanel({ id: 'tgUser', tag: 'form', attrs: 'data-sec', title: 'Telegram 通知', desc, on: true,
+    summary: `${badge('ok', '已绑定')}@${esc(s.tg_bot)}`, edit: '设置', body: `
       <label class="check"><input type="checkbox" name="tg_body" ${s.tg_body ? 'checked' : ''}> 推送正文摘要</label>
       <label class="check"><input type="checkbox" name="tg_bulk" ${s.tg_bulk ? 'checked' : ''}> 推送群发及订阅类邮件</label>
       <div class="actions"><button class="primary" type="submit">保存</button><button type="button" id="tgTest">发送测试消息</button></div>` });
 }
+const hostOf = (u) => { try { return new URL(u).host; } catch { return u; } };
 function hookPanel(s) {
   return togglePanel({ id: 'hookPanel', tag: 'form', attrs: 'data-sec data-reload="notify"', title: 'Webhook 推送', on: !!s.hook_url,
-    desc: '新邮件到达时推送至 Bark 等服务', body: `
+    desc: '新邮件到达时推送至 Bark 等服务', summary: s.hook_url ? `${badge('ok', '已开启')}${esc(hostOf(s.hook_url))}` : '', body: `
     <label>推送地址<input name="hook_url" type="url" value="${esc(s.hook_url)}" placeholder="https://api.day.app/你的 Key" required></label>
-    <p class="hint">以 POST 方式发送 JSON，包含 title、body、from、subject、code 等字段。</p>
     <div class="actions"><button class="primary" type="submit">保存</button>${s.hook_url ? '<button type="button" id="hookTest">发送测试推送</button>' : ''}</div>` });
 }
 // 浏览器通知:开关只存在本机;页面开着(包括在后台)时收到新邮件弹出
@@ -72,8 +72,11 @@ function wireTgBot(after) {
   const go = () => { const t = $('#tgToken').value.trim(); if (t) save(t); else $('#tgToken').focus(); };
   if ($('#tgSave')) $('#tgSave').onclick = go;
   if ($('#tgToken')) $('#tgToken').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); go(); } };
-  if ($('#tgChange')) $('#tgChange').onclick = () => { $('#tgChangeBox').classList.toggle('hidden'); $('#tgChangeBox input')?.focus(); };
-  if ($('#tgClear')) $('#tgClear').onclick = () => { if (confirm('停用后将解除所有账号的 Telegram 绑定。确认停用？')) save(''); };
+  const bot = $('#tgBotPanel');
+  if (bot) wireToggle(bot, { active: !!bot.dataset.on, off: async () => {
+    if (!confirm('停用后将解除所有账号的 Telegram 绑定。确认停用？')) return false;
+    await save(''); return true;
+  } });
 }
 
 // 转发状态:目标邮箱验证状态 + 最近一次转发记录;可以发测试信

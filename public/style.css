@@ -757,3 +757,18 @@ label.off input:disabled { color: var(--muted); cursor: not-allowed; }
 .api-ref code, .api-eg code { font-family: var(--mono); font-size: var(--fs-sm); }
 .api-eg { margin: 0; padding: var(--s3) var(--s4); border-radius: var(--r); background: var(--chip); overflow-x: auto; white-space: pre; }
 .narrow-col:empty { display: none; }
+
+/* 开关面板:已配置时只显示状态行,「修改」展开表单 */
+.t-ctl { display: flex; align-items: center; gap: var(--s4); flex: none; }
+.t-ctl .lnk { margin: 0; font-size: var(--fs-sm); }
+.t-title .hint .badge { margin-right: var(--s2); }
+/* 面板里的一行设置 */
+.trow { max-width: none !important; display: grid; gap: var(--s3); padding: var(--s4) 0 0; border-top: 1px solid var(--line-soft); }
+.trow h2 { font-size: var(--fs-md); font-weight: 600; }
+.trow .t-body { padding-top: 0; border-top: none; }
+.trow .t-body .actions { margin: 0; padding: 0; border: none; }
+.usage-line { display: flex; align-items: baseline; gap: var(--s2); }
+.usage-line .meter { flex: 1; max-width: 320px; align-self: center; }
+.brand-row { display: flex; align-items: center; gap: var(--s3); max-width: none !important; }
+.brand-row .logo { width: 40px; height: 40px; }
+.brand-row .t-title { flex: 1; }

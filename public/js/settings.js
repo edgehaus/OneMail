@@ -74,7 +74,7 @@ async function pageSettings(tab = 'account') {
     </form>`,
     forward: `
     ${togglePanel({ id: 'fwdPanel', tag: 'form', attrs: 'data-sec data-reload="forward"', on: !!s.fwd_to,
-      title: '邮件转发', desc: '将收到的邮件自动转发至外部邮箱', body: `
+      title: '邮件转发', desc: '将收到的邮件自动转发至外部邮箱', summary: s.fwd_to ? t(`转发到 ${s.fwd_to}`) : '', body: `
       <label>转发到<input name="fwd_to" type="email" value="${esc(s.fwd_to)}" placeholder="例如 you@gmail.com" required></label>
       ${fwdModeField(s.fwd_mode)}
       <label class="check"><input type="checkbox" name="fwd_keep" ${s.fwd_keep ? 'checked' : ''}> 转发后保留本地副本</label>

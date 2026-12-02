@@ -117,11 +117,11 @@ const ADMIN = {
       ${u.id ? '' : '<label>密码<input name="password" type="password" minlength="10" required autocomplete="new-password" placeholder="至少 10 位"></label>'}
       <label>存储上限（MB，0 为不限）<input name="quota_mb" type="number" min="0" value="${u.id ? u.quota_mb || 0 : defQuota}"></label>
       ${swField({ name: 'limit_on', title: '发信限额', on: sendReady && u.send_limit > 0, off: !sendReady,
-        desc: sendReady ? '限制每天可发送的邮件数量，默认不限' : '需先在「管理中心 → 发信设置」启用发信服务',
+        desc: sendReady ? '限制每天可发送的邮件数量，默认不限' : '需先在「管理中心 → 发信」启用',
         body: `<label>每天发信上限（封）<input name="send_limit" type="number" min="1" value="${u.send_limit || 100}" data-req></label>` })}
       ${sendReady ? '' : `<input type="hidden" name="send_limit_keep" value="${u.send_limit || 0}">`}
       ${swField({ name: 'fwd_on', title: '转发', on: !!u.fwd_to, off: !state.me.fwd_on,
-        desc: state.me.fwd_on ? '替该账号设置转发，适合不登录的账号（如 info@）。账号本人也可在「设置 → 转发设置」中修改' : '需先在「管理中心 → 转发服务」开启',
+        desc: state.me.fwd_on ? '替该账号设置转发，适合不登录的账号' : '需先在「管理中心 → 收信」开启转发服务',
         body: `<label>转发到<input name="fwd_to" type="email" value="${esc(u.fwd_to || '')}" placeholder="例如 someone@gmail.com" data-req></label>
           ${fwdModeField(u.fwd_mode)}` })}
       <label class="check"><input type="checkbox" name="is_admin" ${u.is_admin ? 'checked' : ''}> 管理员</label>
@@ -240,14 +240,13 @@ const ADMIN = {
       ${togglePanel({ id: 'anyPanel', title: '任意前缀收信', on: anyOn, body: '',
         desc: anyOn ? `未创建的 *@${esc(route.domain || '')} 地址均可收信，投递至 ${esc(route.catch_all || state.me.address)}` : '已关闭，仅已创建的临时地址可收信' })}
       ${togglePanel({ id: 'codePanel', tag: 'form', title: '验证码识别', on: r.code_on,
-        desc: '在邮件列表和通知推送中直接显示验证码', body: `
+        desc: '在邮件列表和通知推送中直接显示验证码', summary: r.code_ai ? '规则 + AI 辅助' : '规则识别', edit: '设置', body: `
         <label class="check"><input type="checkbox" name="code_ai" ${r.code_ai ? 'checked' : ''} ${r.ai ? '' : 'disabled'}> AI 辅助识别</label>
         ${r.ai ? '' : '<p class="hint">需绑定 Workers AI</p>'}
         <div class="actions"><button class="primary" type="submit">保存</button></div>` })}
       ${togglePanel({ id: 'blockPanel', tag: 'form', title: '拒收名单', on: !!r.block_from,
-        desc: '来自以下地址或域名的邮件将被退回', body: `
+        desc: '来自以下地址或域名的邮件将被退回', summary: t(`${(r.block_from || '').split('\n').filter((x) => x.trim()).length} 条`), edit: '编辑', body: `
         <label>地址或域名<textarea name="block_from" rows="6" placeholder="spam@example.com&#10;example.net">${esc(r.block_from)}</textarea></label>
-        <p class="hint">每行一个。填域名时同时拒收其子域名。</p>
         <div class="actions"><button class="primary" type="submit">保存</button></div>` })}
     </div>`;
     const save = async (j) => { try { const x = await api('/admin/receive', { method: 'POST', json: j }); toast(x.note); ADMIN.receive(el); return true; } catch (x) { toast(x.message, 'err'); return false; } };
@@ -268,13 +267,9 @@ const ADMIN = {
   async notify(el) {
     const r = await api('/admin/telegram');
     el.innerHTML = `<div class="narrow-col">
-      <section class="panel">
-        <h2>Telegram 机器人</h2>
-        ${r.bot ? `<p class="status-line">${badge('ok', '已启用')}<span class="muted">@${esc(r.bot)} · 已绑定 ${r.bound} 个账号</span></p>
-          <div class="hidden" id="tgChangeBox">${tgBotForm(r)}</div>
-          <div class="actions"><button type="button" id="tgChange">更换 Token</button><button type="button" class="danger" id="tgClear">停用机器人</button></div>`
-        : `<p class="hint">配置后，每个账号可在「设置 → 通知」中绑定自己的 Telegram。</p>${tgBotForm(r)}`}
-      </section>
+      ${togglePanel({ id: 'tgBotPanel', attrs: r.bot ? 'data-on="1"' : '', title: 'Telegram 机器人', on: !!r.bot,
+        desc: '用户可在「设置 → 通知」绑定自己的 Telegram', edit: '更换',
+        summary: r.bot ? `${badge('ok', '已连接')}@${esc(r.bot)} · ${t(`${r.bound} 个账号已绑定`)}` : '', body: tgBotForm(r) })}
     </div>`;
     wireTgBot(() => ADMIN.notify(el));
   },
@@ -283,20 +278,25 @@ const ADMIN = {
     const b = await api('/brand');
     el.innerHTML = `<div class="narrow-col">
       <form class="panel" id="brandName">
-        <h2>品牌</h2>
-        <div class="logo-edit">
-          <span class="logo logo-lg ${b.logo ? 'has-img' : ''}">${b.logo ? `<img src="${esc(b.logo)}" alt="">` : DEFAULT_LOGO}</span>
+        <div class="brand-row">
+          <span class="logo ${b.logo ? 'has-img' : ''}">${b.logo ? `<img src="${esc(b.logo)}" alt="">` : DEFAULT_LOGO}</span>
+          <div class="t-title"><h2>品牌</h2><p class="hint">${esc(b.name || 'OneMail')}</p></div>
+          <button type="button" class="lnk" id="brandEdit">修改</button>
+        </div>
+        <div class="t-body hidden" id="brandBody">
           <div class="tools">
             <label class="file-btn bordered">${icon('upload')}更换 Logo<input type="file" id="logoFile" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" hidden></label>
             ${b.logo ? '<button type="button" id="logoDel">恢复默认</button>' : ''}
           </div>
+          <label>名称<input name="name" value="${esc(b.name)}" maxlength="40" placeholder="OneMail"></label>
+          <div class="actions"><button class="primary" type="submit">保存</button><button type="button" id="brandCancel">取消</button></div>
         </div>
-        <label>名称
-          <input name="name" value="${esc(b.name)}" maxlength="40" placeholder="OneMail"></label>
-        <div class="actions"><button class="primary" type="submit">保存</button></div>
       </form>
     </div>`;
     const refresh = async () => { applyBrand(await api('/brand')); await ADMIN.brand(el); };
+    const fold = (open) => { $('#brandBody').classList.toggle('hidden', !open); $('#brandEdit').classList.toggle('hidden', open); };
+    $('#brandEdit').onclick = () => { fold(true); $('#brandName').name.focus(); };
+    $('#brandCancel').onclick = () => fold(false);
     $('#brandName').onsubmit = async (e) => {
       e.preventDefault();
       try { await api('/admin/brand', { method: 'POST', json: { name: e.target.name.value.trim() } }); toast('已保存'); await refresh(); } catch (x) { toast(x.message, 'err'); }
@@ -325,22 +325,21 @@ const ADMIN = {
     el.innerHTML = `
       <section class="panel">
         <h2>存储</h2>
-        <div><p class="big">${fmtSize(r.used)}<span class="muted"> / 10 GB</span></p>
-        <div class="meter"><span style="width:${Math.max(pct, r.used ? 0.5 : 0)}%"></span></div></div>
-        <p class="hint">${r.messages} 封邮件</p>
-      </section>
-      ${togglePanel({ id: 'retTemp', tag: 'form', title: '自动清理临时邮箱', on: r.temp_days > 0,
-        desc: '超过天数的邮件自动删除，星标邮件除外', body: `
-        ${dayField('days', r.temp_days, 30)}
-        <div class="actions"><button class="primary" type="submit">保存</button></div>` })}
-      ${togglePanel({ id: 'retAll', tag: 'form', title: '自动清理全部邮件', on: r.all_days > 0,
-        desc: '超过天数的邮件自动删除，星标邮件和草稿除外', body: `
-        ${dayField('days', r.all_days, 365)}
-        <div class="actions"><button class="primary" type="submit">保存</button></div>` })}
-      ${togglePanel({ id: 'defQuota', tag: 'form', title: '新账号默认容量', on: r.default_quota_mb > 0,
-        desc: '仅对之后新建的账号生效', body: `
-        <label>容量（MB）<input name="mb" type="number" min="1" value="${r.default_quota_mb || 1024}" required></label>
-        <div class="actions"><button class="primary" type="submit">保存</button></div>` })}`;
+        <div class="usage-line"><span class="big">${fmtSize(r.used)}</span><span class="muted">/ 10 GB · ${t(`${r.messages} 封邮件`)}</span>
+          <div class="meter"><span style="width:${Math.max(pct, r.used ? 0.5 : 0)}%"></span></div></div>
+        ${togglePanel({ id: 'retTemp', tag: 'form', row: true, title: '自动清理临时邮箱', on: r.temp_days > 0,
+          desc: '超过天数的邮件自动删除，星标邮件除外', summary: t(`保留 ${r.temp_days} 天`), body: `
+          ${dayField('days', r.temp_days, 30)}
+          <div class="actions"><button class="primary" type="submit">保存</button></div>` })}
+        ${togglePanel({ id: 'retAll', tag: 'form', row: true, title: '自动清理全部邮件', on: r.all_days > 0,
+          desc: '超过天数的邮件自动删除，星标邮件和草稿除外', summary: t(`保留 ${r.all_days} 天`), body: `
+          ${dayField('days', r.all_days, 365)}
+          <div class="actions"><button class="primary" type="submit">保存</button></div>` })}
+        ${togglePanel({ id: 'defQuota', tag: 'form', row: true, title: '新账号默认容量', on: r.default_quota_mb > 0,
+          desc: '仅对之后新建的账号生效', summary: fmtSize(r.default_quota_mb * 1048576), body: `
+          <label>容量（MB）<input name="mb" type="number" min="1" value="${r.default_quota_mb || 1024}" required></label>
+          <div class="actions"><button class="primary" type="submit">保存</button></div>` })}
+      </section>`;
     const save = async (j) => { try { const x = await api('/admin/storage', { method: 'POST', json: j }); toast(x.note); ADMIN.storage(el); return true; } catch (x) { toast(x.message, 'err'); return false; } };
     const bind = (id, key, field, active, confirmText) => {
       const f = $('#' + id);
@@ -358,16 +357,13 @@ const ADMIN = {
     const on = r.source === 'settings' || r.source === 'secret';
     const domain = esc((state.me.domains || [])[0] || '');
     const desc = r.source === 'cloudflare'
-      ? '启用后通过 Resend 发送和回复邮件。未启用时使用 Cloudflare Email Sending（需 Workers 付费计划）'
-      : '启用后通过 Resend 发送和回复邮件';
-    const status = r.source === 'secret'
-      ? `<p class="status-line">${badge('ok', '已启用')}<span class="muted">API Key（…${esc(r.tail)}）由 Worker Secret 提供，此处不可修改</span></p>`
-      : r.source === 'settings' ? `<p class="status-line">${badge('ok', '已启用')}<span class="muted">当前 API Key …${esc(r.tail)}</span></p>` : '';
-    el.innerHTML = `<div class="narrow-col">${togglePanel({ id: 'sendPanel', tag: 'form', title: '发信（Resend）', on, locked: r.source === 'secret', desc, body: `
-      ${status}
+      ? '通过 Resend 发信。未启用时使用 Cloudflare Email Sending'
+      : '通过 Resend 发信';
+    const summary = `${badge('ok', '已连接')}API Key …${esc(r.tail)}${r.source === 'secret' ? ' · Worker Secret' : ''}`;
+    el.innerHTML = `<div class="narrow-col">${togglePanel({ id: 'sendPanel', tag: 'form', title: 'Resend', on, locked: r.source === 'secret', desc, summary, edit: '更换', body: `
       ${r.source === 'secret' ? '' : `<label>API Key<input name="key" type="password" autocomplete="off" required
-        placeholder="${r.source === 'settings' ? '如需更换，输入新的 API Key' : '以 re_ 开头'}"></label>
-      <p class="hint">在 <a href="https://resend.com/domains" target="_blank" rel="noopener">Resend</a> 中添加并验证域名 <code>${domain}</code>，再创建 Sending access 权限的 API Key 填入上方。</p>
+        placeholder="re_…"></label>
+      <p class="hint"><span>在 Resend 验证域名后创建 API Key</span> · <a href="https://resend.com/domains" target="_blank" rel="noopener">resend.com</a></p>
       <div class="actions"><button class="primary" type="submit">保存</button></div>`}` })}</div>`;
     const save = async (key) => {
       try { const x = await api('/admin/send', { method: 'POST', json: { key } }); toast(x.note); state.me = await api('/me'); ADMIN.send(el); } catch (x) { toast(x.message, 'err'); }
@@ -382,18 +378,14 @@ const ADMIN = {
   // 转发服务(可选):开启时填 Cloudflare API Token,之后转发地址自动提交验证
   async forward(el) {
     const r = await api('/admin/forwarding');
-    const status = r.on ? `<p class="status-line">${badge('ok', '已开启')}<span class="muted">Cloudflare 账户：${esc(r.account || '—')} · API Token …${esc(r.tail)}</span></p>` : '';
     el.innerHTML = `<div class="narrow-col">${togglePanel({ id: 'fwdSvc', tag: 'form', title: '转发服务', on: r.on,
-      desc: '允许用户把邮件转发到外部邮箱', body: `
-      ${status}
-      <label>Cloudflare API Token<input name="token" type="password" autocomplete="off" ${r.on ? '' : 'required'}
-        placeholder="${r.on ? '如需更换，输入新的 API Token' : '粘贴 API Token'}"></label>
+      desc: '允许用户把邮件转发到外部邮箱', summary: `${badge('ok', '已连接')}${esc(r.account || 'Cloudflare')} · Token …${esc(r.tail)}`, edit: '更换', body: `
+      <label>Cloudflare API Token<input name="token" type="password" autocomplete="off" required placeholder="API Token"></label>
       <ol class="steps">
         <li>打开 Cloudflare <a href="https://dash.cloudflare.com/profile/api-tokens" target="_blank" rel="noopener">API 令牌</a>，点击「创建令牌 → 从头开始 → 从 Account 策略开始」</li>
         <li>勾选两项权限：「电子邮件路由地址 → 编辑」和「帐户设置 → 读取」</li>
         <li>创建后复制令牌，粘贴到上方并保存</li>
       </ol>
-      <p class="hint">转发地址保存后会自动提交到 Cloudflare，对方点击验证邮件即可生效。</p>
       <div class="actions"><button class="primary" type="submit">保存</button></div>` })}</div>`;
     const f = $('#fwdSvc');
     f.onsubmit = async (e) => {
