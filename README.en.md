@@ -29,16 +29,16 @@ Mail sent to `anything@your-domain` lands in your web inbox. No server needed, a
 
 ## Screenshots
 
-<img src="docs/screenshots/inbox.png" alt="Inbox: verification codes shown right in the list">
+<img src="docs/screenshots/inbox-en.png" alt="Inbox: verification codes shown right in the list">
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/compose.png" alt="Compose: rich text, contact suggestions, attachments"><p align="center">Compose: rich text, contact suggestions, attachments</p></td>
-    <td width="50%"><img src="docs/screenshots/admin.png" alt="Admin console"><p align="center">Admin console</p></td>
+    <td width="50%"><img src="docs/screenshots/compose-en.png" alt="Compose: rich text, contact suggestions, attachments"><p align="center">Compose: rich text, contact suggestions, attachments</p></td>
+    <td width="50%"><img src="docs/screenshots/admin-en.png" alt="Admin console"><p align="center">Admin console</p></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/temp.png" alt="Temporary addresses"><p align="center">Temporary addresses</p></td>
-    <td width="50%" align="center"><img src="docs/screenshots/mobile.png" width="220" alt="Mobile"><p align="center">Mobile</p></td>
+    <td width="50%"><img src="docs/screenshots/temp-en.png" alt="Temporary addresses"><p align="center">Temporary addresses</p></td>
+    <td width="50%" align="center"><img src="docs/screenshots/mobile-en.png" width="220" alt="Mobile"><p align="center">Mobile</p></td>
   </tr>
 </table>
 

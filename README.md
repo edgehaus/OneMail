@@ -29,16 +29,16 @@
 
 ## 项目展示
 
-<img src="docs/screenshots/inbox.png" alt="收件箱：验证码直接显示在列表里">
+<img src="docs/screenshots/inbox-en.png" alt="收件箱：验证码直接显示在列表里">
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/compose.png" alt="写信：富文本、联系人补全、附件"><p align="center">写信：富文本、联系人补全、附件</p></td>
-    <td width="50%"><img src="docs/screenshots/admin.png" alt="管理中心"><p align="center">管理中心</p></td>
+    <td width="50%"><img src="docs/screenshots/compose-en.png" alt="写信：富文本、联系人补全、附件"><p align="center">写信：富文本、联系人补全、附件</p></td>
+    <td width="50%"><img src="docs/screenshots/admin-en.png" alt="管理中心"><p align="center">管理中心</p></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/temp.png" alt="临时邮箱"><p align="center">临时邮箱</p></td>
-    <td width="50%" align="center"><img src="docs/screenshots/mobile.png" width="220" alt="手机端"><p align="center">手机端</p></td>
+    <td width="50%"><img src="docs/screenshots/temp-en.png" alt="临时邮箱"><p align="center">临时邮箱</p></td>
+    <td width="50%" align="center"><img src="docs/screenshots/mobile-en.png" width="220" alt="手机端"><p align="center">手机端</p></td>
   </tr>
 </table>
 
