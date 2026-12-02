@@ -279,7 +279,7 @@ const ADMIN = {
     const b = await api('/brand');
     el.innerHTML = `<div class="narrow-col">
       <form class="panel" id="brandName">
-        <div><h2>自定义名称和 Logo</h2><p class="hint">显示在登录页、左上角和浏览器标签</p></div>
+        <div><h2>自定义名称</h2><p class="hint">显示在登录页、左上角和浏览器标签</p></div>
         <div class="set-row">
           <span class="set-k">Logo</span>
           <div class="set-v">
