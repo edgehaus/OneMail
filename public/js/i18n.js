@@ -24,6 +24,9 @@ const EN = {
   '登录已失效': 'Session expired', '需要管理员权限': 'Admin access required', '请使用 https 访问': 'Please use https',
 
   '语言': 'Language', '界面语言': 'Display language',
+  '系统': 'System', '需绑定 Workers AI': 'Requires a Workers AI binding', '允许用户把邮件转发到外部邮箱': 'Let users forward mail to external addresses', '品牌': 'Branding', '更换 Logo': 'Change logo', '自动清理临时邮箱': 'Auto-delete temp mail', '自动清理全部邮件': 'Auto-delete all mail', '新账号默认容量': 'Default quota for new users',
+  '超过天数的邮件自动删除，星标邮件除外': 'Deletes mail older than the set days, except starred', '超过天数的邮件自动删除，星标邮件和草稿除外': 'Deletes mail older than the set days, except starred and drafts',
+  '仅对之后新建的账号生效': 'Applies to new users only', '容量（MB）': 'Quota (MB)',
   'API 令牌': 'API tokens', '生成令牌': 'Generate token', '令牌': 'Token', '创建时间': 'Created', '最近使用': 'Last used', '只显示这一次': 'Shown only once',
   '删除后使用该令牌的程序将无法访问。确认删除？': 'Apps using this token will lose access. Delete?', '接口': 'Endpoints', '最新验证码': 'Latest code', '邮件列表': 'List messages',
   '邮件详情': 'Get message', '新建用户': 'Create user', '暂无验证码': 'No code yet', '最多 20 个令牌': 'Up to 20 tokens', '该操作需要登录网页': 'Sign in to the web app to do this',
@@ -270,7 +273,7 @@ const PATTERNS = [
   ['Cloudflare 账户：{0} · API Token …{1}', 'Cloudflare account: {0} · API token …{1}'], ['{0}无效，请输入 0–{1} 之间的整数', '{0} is invalid. Enter a whole number from 0 to {1}.'],
   ['@{0} · 已绑定 {1} 个账号', '@{0} · {1} users'], ['收信 {0} · 发信 {1}', 'Received {0} · Sent {1}'],
   ['{0} 起', 'From {0}'], ['截至 {0}', 'Until {0}'],
-  ['别名与群组 {0}', '{0} aliases'],
+  ['别名与群组 {0}', '{0} aliases'], ['{0} 封邮件', '{0} messages'],
   ['· 版本 {0}', '· v{0}'], ['已用 {0}%，建议开启保留期限。', '{0}% used. Consider turning on retention.'], ['最近连接 {0}', 'Last connected {0}'],
   ['在 {0},{1} 写道:', 'On {0}, {1} wrote:'], ['全部 {0}', 'All {0}'], ['正常 {0}', 'Active {0}'], ['已停用 {0}', 'Disabled {0}'], ['管理员 {0}', 'Admins {0}'],
   ['使用中 {0}', 'Active {0}'], ['已过期 {0}', 'Expired {0}'], ['最近 {0}', 'Last {0}'], ['{0} · 别名 {1}', '{0} · {1}'],

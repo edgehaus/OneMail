@@ -50,7 +50,7 @@ Note: if this domain already uses another mail service (Google Workspace, Micros
 
 ## Forwarding to external mailboxes (optional)
 
-The forwarding service is off by default. An admin turns it on under **管理中心 → 转发服务 (Admin → Forwarding service)** and enters a Cloudflare API token once:
+The forwarding service is off by default. An admin turns it on under **管理中心 → 收信 → 转发服务 (Admin → Inbound → Forwarding service)** and enters a Cloudflare API token once:
 
 1. Open Cloudflare [API Tokens](https://dash.cloudflare.com/profile/api-tokens) → Create Token → Create Custom Token
 2. Permissions: **Account → Email Routing Addresses → Edit** and **Account → Account Settings → Read**
@@ -97,10 +97,10 @@ Users can choose whether to include a text preview and whether to push newslette
 
 ## Verification codes, Webhook, block list
 
-- **Verification codes**: on by default. Under 管理中心 → 收信规则 (Admin → Receiving rules) you can turn it off or enable AI assist: when the rules find nothing but the mail mentions a code, it goes to Cloudflare Workers AI (the `[ai]` binding, already in the one-click config). An AI answer is used only if it appears verbatim in the mail. About 1–2 Neurons per mail; the free tier is 10,000 Neurons a day.
+- **Verification codes**: on by default. Under 管理中心 → 收信 (Admin → Inbound) you can turn it off or enable AI assist: when the rules find nothing but the mail mentions a code, it goes to Cloudflare Workers AI (the `[ai]` binding, already in the one-click config). An AI answer is used only if it appears verbatim in the mail. About 1–2 Neurons per mail; the free tier is 10,000 Neurons a day.
 - **Webhook**: each user sets a URL under 设置 → 通知 (Settings → Notifications). New mail is POSTed as JSON (`title`, `body`, `from`, `subject`, `code`, `url`, ...). For Bark, use `https://api.day.app/YOUR_KEY`; codes are auto-copied.
 - **Browser notifications**: turn on under 设置 → 通知; applies to the current browser while the page is open (background tabs included).
-- **Block list**: 管理中心 → 收信规则, one address or domain per line; a domain also matches its subdomains.
+- **Block list**: 管理中心 → 收信 (Admin → Inbound), one address or domain per line; a domain also matches its subdomains.
 
 ## API
 

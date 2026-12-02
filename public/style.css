@@ -756,3 +756,4 @@ label.off input:disabled { color: var(--muted); cursor: not-allowed; }
 .api-ref td:first-child { width: 60%; }
 .api-ref code, .api-eg code { font-family: var(--mono); font-size: var(--fs-sm); }
 .api-eg { margin: 0; padding: var(--s3) var(--s4); border-radius: var(--r); background: var(--chip); overflow-x: auto; white-space: pre; }
+.narrow-col:empty { display: none; }

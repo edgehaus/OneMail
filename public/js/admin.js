@@ -8,10 +8,14 @@ import { editDialog, filterBar, fwdModeField, head, openPage, rowCols, searchBox
 
 // ---------- 管理中心 ----------
 const ADMIN_TABS = [
-  ['overview', '概览', 'chart'], ['users', '账号管理', 'users'], ['brand', '品牌设置', 'palette'],
-  ['receive', '收信规则', 'route'], ['send', '发信设置', 'send'], ['forward', '转发服务', 'forward'], ['notify', '通知服务', 'bell'],
-  ['storage', '存储设置', 'db'], ['imap', 'IMAP 服务', 'devices'], ['logs', '记录', 'history'],
+  ['overview', '概览', 'chart'], ['users', '账号', 'users'], ['inbound', '收信', 'inbox'], ['send', '发信', 'send'],
+  ['notify', '通知', 'bell'], ['system', '系统', 'gear'], ['logs', '记录', 'history'],
 ];
+// 一个标签页里放几块:各自独立加载、刷新
+const multi = (...parts) => async (el) => {
+  el.innerHTML = parts.map(() => '<div class="narrow-col"></div>').join('');
+  await Promise.all(parts.map((k, i) => ADMIN[k](el.children[i])));
+};
 
 async function pageAdmin(tab = 'overview') {
   if (!state.me.is_admin) return;
@@ -31,6 +35,8 @@ const LOG_KINDS = {
 };
 
 const ADMIN = {
+  inbound: (el) => multi('receive', 'forward')(el),
+  system: (el) => multi('brand', 'storage', 'imap')(el),
   async overview(el) {
     const o = await api('/admin/overview');
     const days = Array.from({ length: 14 }, (_, i) => { const d = 13 - i; const r = o.days.find((x) => x.d === d) || {}; return { d, recv: r.recv || 0, sent: r.sent || 0 }; });
@@ -236,7 +242,7 @@ const ADMIN = {
       ${togglePanel({ id: 'codePanel', tag: 'form', title: '验证码识别', on: r.code_on,
         desc: '在邮件列表和通知推送中直接显示验证码', body: `
         <label class="check"><input type="checkbox" name="code_ai" ${r.code_ai ? 'checked' : ''} ${r.ai ? '' : 'disabled'}> AI 辅助识别</label>
-        <p class="hint">${r.ai ? '常规格式识别不到时，交给 Cloudflare Workers AI 识别，使用免费额度。' : '需要在 Worker 中绑定 Workers AI（变量名 AI）。'}</p>
+        ${r.ai ? '' : '<p class="hint">需绑定 Workers AI</p>'}
         <div class="actions"><button class="primary" type="submit">保存</button></div>` })}
       ${togglePanel({ id: 'blockPanel', tag: 'form', title: '拒收名单', on: !!r.block_from,
         desc: '来自以下地址或域名的邮件将被退回', body: `
@@ -277,24 +283,18 @@ const ADMIN = {
     const b = await api('/brand');
     el.innerHTML = `<div class="narrow-col">
       <form class="panel" id="brandName">
-        <h2>系统名称</h2>
+        <h2>品牌</h2>
+        <div class="logo-edit">
+          <span class="logo logo-lg ${b.logo ? 'has-img' : ''}">${b.logo ? `<img src="${esc(b.logo)}" alt="">` : DEFAULT_LOGO}</span>
+          <div class="tools">
+            <label class="file-btn bordered">${icon('upload')}更换 Logo<input type="file" id="logoFile" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" hidden></label>
+            ${b.logo ? '<button type="button" id="logoDel">恢复默认</button>' : ''}
+          </div>
+        </div>
         <label>名称
           <input name="name" value="${esc(b.name)}" maxlength="40" placeholder="OneMail"></label>
         <div class="actions"><button class="primary" type="submit">保存</button></div>
       </form>
-      <section class="panel">
-        <h2>Logo</h2>
-        <div class="logo-edit">
-          <span class="logo logo-lg ${b.logo ? 'has-img' : ''}">${b.logo ? `<img src="${esc(b.logo)}" alt="">` : DEFAULT_LOGO}</span>
-          <div class="stack">
-            <p class="hint">正方形 PNG / SVG，不超过 512KB</p>
-            <div class="tools">
-              <label class="file-btn bordered">${icon('upload')}上传图片<input type="file" id="logoFile" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" hidden></label>
-              ${b.logo ? '<button type="button" id="logoDel">恢复默认</button>' : ''}
-            </div>
-          </div>
-        </div>
-      </section>
     </div>`;
     const refresh = async () => { applyBrand(await api('/brand')); await ADMIN.brand(el); };
     $('#brandName').onsubmit = async (e) => {
@@ -324,25 +324,22 @@ const ADMIN = {
     const dayField = (name, v, def) => `<label>保留天数<input name="${name}" type="number" min="1" max="3650" value="${v || def}" required></label>`;
     el.innerHTML = `
       <section class="panel">
-        <h2>全站存储用量</h2>
-        <div><p class="big">${fmtSize(r.used)}<span class="muted"> / 免费额度 10 GB</span></p>
+        <h2>存储</h2>
+        <div><p class="big">${fmtSize(r.used)}<span class="muted"> / 10 GB</span></p>
         <div class="meter"><span style="width:${Math.max(pct, r.used ? 0.5 : 0)}%"></span></div></div>
-        <p class="hint">共 ${r.messages} 封邮件。免费额度 10 GB，超出部分按 $0.015 / GB / 月计费。${pct >= 80 ? `已用 ${pct.toFixed(0)}%，建议开启保留期限。` : ''}</p>
+        <p class="hint">${r.messages} 封邮件</p>
       </section>
-      ${togglePanel({ id: 'retTemp', tag: 'form', title: '临时邮箱邮件保留期限', on: r.temp_days > 0,
-        desc: '开启后，临时邮箱收到的邮件超过保留天数自动删除，已加星标的邮件保留', body: `
+      ${togglePanel({ id: 'retTemp', tag: 'form', title: '自动清理临时邮箱', on: r.temp_days > 0,
+        desc: '超过天数的邮件自动删除，星标邮件除外', body: `
         ${dayField('days', r.temp_days, 30)}
-        <p class="hint">每天自动执行一次，删除后无法恢复。</p>
         <div class="actions"><button class="primary" type="submit">保存</button></div>` })}
-      ${togglePanel({ id: 'retAll', tag: 'form', title: '全部邮件保留期限', on: r.all_days > 0,
-        desc: '开启后，所有邮件（含已发送）超过保留天数自动删除，已加星标的邮件和草稿保留', body: `
+      ${togglePanel({ id: 'retAll', tag: 'form', title: '自动清理全部邮件', on: r.all_days > 0,
+        desc: '超过天数的邮件自动删除，星标邮件和草稿除外', body: `
         ${dayField('days', r.all_days, 365)}
-        <p class="hint">每天自动执行一次，删除后无法恢复。</p>
         <div class="actions"><button class="primary" type="submit">保存</button></div>` })}
-      ${togglePanel({ id: 'defQuota', tag: 'form', title: '新账号默认存储上限', on: r.default_quota_mb > 0,
-        desc: '开启后，新建账号时自动填入该上限，不影响已有账号', body: `
-        <label>存储上限（MB）<input name="mb" type="number" min="1" value="${r.default_quota_mb || 1024}" required></label>
-        <p class="hint">1024 MB = 1 GB。邮箱已满时新邮件将被拒收。</p>
+      ${togglePanel({ id: 'defQuota', tag: 'form', title: '新账号默认容量', on: r.default_quota_mb > 0,
+        desc: '仅对之后新建的账号生效', body: `
+        <label>容量（MB）<input name="mb" type="number" min="1" value="${r.default_quota_mb || 1024}" required></label>
         <div class="actions"><button class="primary" type="submit">保存</button></div>` })}`;
     const save = async (j) => { try { const x = await api('/admin/storage', { method: 'POST', json: j }); toast(x.note); ADMIN.storage(el); return true; } catch (x) { toast(x.message, 'err'); return false; } };
     const bind = (id, key, field, active, confirmText) => {
@@ -387,7 +384,7 @@ const ADMIN = {
     const r = await api('/admin/forwarding');
     const status = r.on ? `<p class="status-line">${badge('ok', '已开启')}<span class="muted">Cloudflare 账户：${esc(r.account || '—')} · API Token …${esc(r.tail)}</span></p>` : '';
     el.innerHTML = `<div class="narrow-col">${togglePanel({ id: 'fwdSvc', tag: 'form', title: '转发服务', on: r.on,
-      desc: '开启后，各账号可在「设置 → 转发设置」中将邮件转发到外部邮箱', body: `
+      desc: '允许用户把邮件转发到外部邮箱', body: `
       ${status}
       <label>Cloudflare API Token<input name="token" type="password" autocomplete="off" ${r.on ? '' : 'required'}
         placeholder="${r.on ? '如需更换，输入新的 API Token' : '粘贴 API Token'}"></label>
@@ -417,15 +414,7 @@ const ADMIN = {
   // IMAP 服务(可选):网关部署在管理员自己的服务器上，这里填网关地址、拿密钥、测试连接
   async imap(el) {
     const r = await api('/admin/imap');
-    if (!r.released) {
-      // 网关未发布:整块置灰,开关不可操作
-      el.innerHTML = `<div class="narrow-col"><section class="panel tpanel unavailable" id="imapPanel">
-        <div class="t-head"><div class="t-title"><h2>IMAP 服务${badge('neutral', '即将推出')}</h2>
-          <p class="hint">为 Foxmail、Outlook 等邮件客户端提供 IMAP 收信。功能开发中，暂未开放</p></div>
-          <label class="switch" title="暂未开放"><input type="checkbox" disabled><span class="track"></span></label></div>
-      </section></div>`;
-      return;
-    }
+    if (!r.released) { el.innerHTML = ''; return; } // 未发布的功能不显示
     const seen = r.seen && r.seen.at;
     const online = seen && Date.now() - r.seen.at < 15 * 60 * 1000;
     const status = !r.on ? '' : online

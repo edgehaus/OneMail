@@ -13,7 +13,9 @@ function closePage() {
 async function openPage(name) {
   if (name === 'settings/temp' || name === 'admin/temps') name = 'temp';
   if (name === 'admin/addresses') name = 'admin/overview';
-  if (name === 'settings/storage') name = 'admin/storage';
+  if (name === 'settings/storage') name = 'admin/system';
+  // 管理中心合并后的旧地址
+  name = { 'admin/receive': 'admin/inbound', 'admin/forward': 'admin/inbound', 'admin/brand': 'admin/system', 'admin/storage': 'admin/system', 'admin/imap': 'admin/system' }[name] || name;
   const [base, tab] = name.split('/');
   if (!PAGES[base]) return;
   $('#app').classList.add('paging'); $('#app').classList.remove('menu', 'reading');
@@ -185,7 +187,7 @@ function togglePanel({ id, title, desc, on, body, tag = 'section', attrs = '', l
   return `<${tag} class="panel tpanel" id="${id}" ${attrs}>
     <div class="t-head"><div class="t-title"><h2>${title}</h2><p class="hint">${desc}</p></div>
       <label class="switch" title="${locked ? '这里不能关闭' : on ? '关闭' : '打开'}"><input type="checkbox" data-toggle ${on ? 'checked' : ''} ${locked ? 'disabled' : ''}><span class="track"></span></label></div>
-    <div class="t-body ${on ? '' : 'hidden'}">${body}</div>
+    <div class="t-body ${on && body ? '' : 'hidden'}">${body}</div>
   </${tag}>`;
 }
 // active:现在是不是已经开通;off():关闭(确认 + 保存),做了就返回 true
@@ -193,7 +195,7 @@ function wireToggle(panel, { active, off } = {}) {
   if (!panel) return;
   const cb = $('[data-toggle]', panel), bd = $('.t-body', panel);
   cb.onchange = async () => {
-    if (cb.checked) { bd.classList.remove('hidden'); $('input:not([type=checkbox]):not([type=radio]):not([disabled]), textarea', bd)?.focus(); return; }
+    if (cb.checked) { if (bd.innerHTML.trim()) bd.classList.remove('hidden'); $('input:not([type=checkbox]):not([type=radio]):not([disabled]), textarea', bd)?.focus(); return; }
     if (!active) { bd.classList.add('hidden'); return; }
     if (!off || !(await off())) cb.checked = true;
   };
