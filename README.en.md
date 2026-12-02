@@ -27,6 +27,21 @@
 
 Mail sent to `anything@your-domain` lands in your web inbox. No server needed, and personal use fits within Cloudflare's free tier.
 
+## Screenshots
+
+<img src="docs/screenshots/en/inbox.png" alt="Inbox: verification codes shown right in the list">
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/en/compose.png" alt="Compose: rich text, contact suggestions, attachments"><p align="center">Compose: rich text, contact suggestions, attachments</p></td>
+    <td width="50%"><img src="docs/screenshots/en/admin.png" alt="Admin console"><p align="center">Admin console</p></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/en/temp.png" alt="Temporary addresses"><p align="center">Temporary addresses</p></td>
+    <td width="50%" align="center"><img src="docs/screenshots/en/mobile.png" width="220" alt="Mobile"><p align="center">Mobile</p></td>
+  </tr>
+</table>
+
 ## Features
 
 - **Receive at any address**: any prefix `@your-domain` works. Each message shows which address it was sent to, and you can filter by address

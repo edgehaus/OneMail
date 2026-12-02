@@ -27,6 +27,21 @@
 
 发给 `任意名字@你的域名` 的信都会进你的网页邮箱。不用服务器，个人使用在 Cloudflare 免费额度内。
 
+## 项目展示
+
+<img src="docs/screenshots/inbox.png" alt="收件箱：验证码直接显示在列表里">
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/compose.png" alt="写信：富文本、联系人补全、附件"><p align="center">写信：富文本、联系人补全、附件</p></td>
+    <td width="50%"><img src="docs/screenshots/admin.png" alt="管理中心"><p align="center">管理中心</p></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/temp.png" alt="临时邮箱"><p align="center">临时邮箱</p></td>
+    <td width="50%" align="center"><img src="docs/screenshots/mobile.png" width="220" alt="手机端"><p align="center">手机端</p></td>
+  </tr>
+</table>
+
 ## 功能
 
 - **任意地址收信**:随便写一个前缀 `@你的域名` 都能收到,列表里标出每封信是发给哪个地址的,可以按地址筛选
