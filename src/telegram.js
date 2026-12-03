@@ -1,4 +1,4 @@
-import { L } from './lang.js';
+import { L, userLang } from './lang.js';
 
 // Telegram 通知：新邮件推送到绑定的 Telegram 聊天。
 // 管理员在「管理中心 → 通知」填机器人 Token;每个人在「设置 → 通知」点链接跳到机器人完成绑定。
@@ -28,7 +28,8 @@ export function isBulk(p) {
 
 // u: 用户行(tg_chat、tg_body);info: { from:{name,address}, subject, snippet, attachments, rcpt, id }
 export async function tgNotify(env, u, info) {
-  const T = (zh, en) => L(u.lang, zh, en);
+  const lg = await userLang(env, u);
+  const T = (zh, en) => L(lg, zh, en);
   const f = info.from || {};
   const who = f.name ? `<b>${h(f.name)}</b> &lt;${h(f.address)}&gt;` : `<b>${h(f.address || T('未知发件人', 'Unknown sender'))}</b>`;
   const lines = [`📩 ${who}`, `${T('收信：', 'To: ')}${h(info.rcpt)}`, '', `<b>${h(info.subject || T('(无主题)', '(no subject)'))}</b>`];
@@ -82,13 +83,14 @@ export async function tgWebhook(request, env) {
       : null;
     if (!u) await reply(T('绑定链接已失效，请在 OneMail「设置 → 通知」中重新发起绑定。', 'This link has expired. Start again from Settings → Notifications in OneMail.'));
     else {
+      // 还没记录语言的账号，按 Telegram 客户端语言记下
       if (u.lang) lg = u.lang;
-      await env.DB.prepare('UPDATE users SET tg_chat = ? WHERE id = ?').bind(chat, u.id).run();
+      await env.DB.prepare('UPDATE users SET tg_chat = ?, lang = ? WHERE id = ?').bind(chat, lg, u.id).run();
       await reply(T(`已绑定 ${u.address}，新邮件将推送至此。\n发送 /stop 可解除绑定。`, `Linked to ${u.address}. New mail will appear here.\nSend /stop to unlink.`));
     }
   } else {
     const rows = (await env.DB.prepare('SELECT address, lang FROM users WHERE tg_chat = ?').bind(chat).all()).results || [];
-    if (rows[0]?.lang) lg = rows[0].lang;
+    if (rows.length) lg = await userLang(env, rows[0]);
     if (/^\/stop/i.test(text)) {
       if (rows.length) await env.DB.prepare("UPDATE users SET tg_chat = '' WHERE tg_chat = ?").bind(chat).run();
       await reply(rows.length ? T('已解除绑定，将不再推送新邮件。', 'Unlinked. You will no longer get new mail here.') : T('当前 Telegram 账号未绑定邮箱。', 'This Telegram account is not linked to a mailbox.'));

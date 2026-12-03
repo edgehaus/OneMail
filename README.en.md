@@ -58,7 +58,7 @@ Mail sent to `anything@your-domain` lands in your web inbox. No server needed, a
 - Remote images are blocked by default (anti-tracking), HTML mail is rendered in a sandbox, and trash is emptied after 30 days
 - `name+anything@domain` goes to the same mailbox
 
-> The interface is available in English and Chinese. It follows your browser language; switch it on the sign-in page or under Settings → Language. Telegram notifications and the default auto-reply follow the language you use in the web app.
+> The interface is available in English and Chinese. It follows your browser language; switch it on the sign-in page or under Settings → Language. Telegram notifications and the default auto-reply follow each user's language: the one chosen in the web app, otherwise the browser or Telegram language, otherwise the admin's.
 
 ## One-click deploy (no command line)
 

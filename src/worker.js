@@ -1,3 +1,4 @@
+import { browserLang, pageLang } from './lang.js';
 import {
   hashPassword, verifyPassword, makeSessionCookie, clearCookie, getSessionUser,
   checkLocked, recordFail, clearFail, bearerOf, newApiToken, userFromApiToken,
@@ -94,7 +95,9 @@ async function api(request, env, url) {
       return err('该账号已被停用', 403);
     }
     await clearFail(env, keys);
-    await env.DB.prepare('UPDATE users SET last_login = ? WHERE id = ?').bind(Date.now(), u.id).run();
+    // 登录时记下语言：网页当前语言优先，否则第一次按浏览器语言
+    const lg = pageLang(request) || (!u.lang && browserLang(request)) || u.lang;
+    await env.DB.prepare('UPDATE users SET last_login = ?, lang = ? WHERE id = ?').bind(Date.now(), lg || '', u.id).run();
     await addLog(env, 'login', addr, '', (request.headers.get('User-Agent') || '').slice(0, 160), ip);
     return json({ ok: true }, 200, { 'Set-Cookie': await makeSessionCookie(env, u) });
   }
@@ -103,11 +106,11 @@ async function api(request, env, url) {
   if (!user) return err(bearer ? '令牌无效' : '未登录', 401);
   // 令牌不能管理令牌、改密码
   if (user.via_token && (path.startsWith('/tokens') || path === '/password')) return err('该操作需要登录网页', 403);
-  // 记下网页当前语言，推送和自动回复按它出文字
-  const xl = request.headers.get('X-Lang');
-  if (!user.via_token && (xl === 'zh' || xl === 'en') && user.lang !== xl) {
-    await env.DB.prepare('UPDATE users SET lang = ? WHERE id = ?').bind(xl, user.id).run();
-    user.lang = xl;
+  // 记下用户语言，推送和自动回复按它出文字：网页切换的语言优先;还没记录时按浏览器语言
+  const lg = (!user.via_token && pageLang(request)) || (!user.lang && browserLang(request));
+  if (lg && lg !== user.lang) {
+    await env.DB.prepare('UPDATE users SET lang = ? WHERE id = ?').bind(lg, user.id).run();
+    user.lang = lg;
   }
 
   // ---------- API 令牌 ----------

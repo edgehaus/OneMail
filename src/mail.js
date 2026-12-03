@@ -1,7 +1,7 @@
 // 收信入库、发信
 import PostalMime from 'postal-mime';
 import { tgNotify, isBulk } from './telegram.js';
-import { L } from './lang.js';
+import { L, userLang } from './lang.js';
 import { extractCode } from './code.js';
 import { hookPush } from './push.js';
 
@@ -112,11 +112,12 @@ async function autoReply(env, u, p, sender, rcpt) {
   const seen = await env.DB.prepare('SELECT at FROM autoreply_seen WHERE key = ?').bind(key).first();
   if (seen && seen.at > Date.now() - 4 * 86400000) return;
   await env.DB.prepare('INSERT INTO autoreply_seen (key, at) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET at = excluded.at').bind(key, Date.now()).run();
-  const text = u.ar_body || L(u.lang, '你好，我暂时不在，回来后会尽快回复你。', "Hi, I'm away right now and will reply when I'm back.");
+  const lg = await userLang(env, u);
+  const text = u.ar_body || L(lg, '你好，我暂时不在，回来后会尽快回复你。', "Hi, I'm away right now and will reply when I'm back.");
   try {
     await sendMail(env, {
       from: { email: u.address, name: u.name || '' }, to: [s], cc: [], bcc: [],
-      subject: u.ar_subject || `${L(u.lang, '自动回复：', 'Auto-reply: ')}${p.subject || ''}`, text, html: textToHtml(text),
+      subject: u.ar_subject || `${L(lg, '自动回复：', 'Auto-reply: ')}${p.subject || ''}`, text, html: textToHtml(text),
       inReplyTo: p.messageId || null, references: p.messageId || null, attachments: [], autoReply: true,
     });
     await addLog(env, 'autoreply', u.address, s);

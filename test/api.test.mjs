@@ -99,3 +99,27 @@ test('网页语言为英文时，Telegram 推送和自动回复默认文字用�
   const list = box.messages || box.items || box;
   assert.ok(JSON.stringify(list).includes('Auto-reply: Lunch?'), '自动回复主题应为英文');
 });
+
+test('还没记录语言：按浏览器语言记下;都没有时跟管理员一致', async () => {
+  const db = site.env.DB.db;
+  const langOf = (a) => db.prepare('SELECT lang FROM users WHERE address = ?').get(a).lang;
+  await site.req('/api/admin/users', { method: 'POST', cookie: site.admin, json: { address: 'bob@test.dev', password: 'bob-pass-12345' } });
+  assert.equal(langOf('bob@test.dev'), '');
+  // 没有 X-Lang 的请求(比如脚本、第一次打开前)按 Accept-Language 记
+  const bob = await site.login('bob@test.dev', 'bob-pass-12345');
+  db.prepare(`UPDATE users SET lang = '' WHERE address = 'bob@test.dev'`).run();
+  await site.req('/api/settings', { cookie: bob, headers: { 'Accept-Language': 'en-US,en;q=0.9' } });
+  assert.equal(langOf('bob@test.dev'), 'en');
+  // 已有记录时浏览器语言不覆盖，网页切换才覆盖
+  await site.req('/api/settings', { cookie: bob, headers: { 'Accept-Language': 'zh-CN' } });
+  assert.equal(langOf('bob@test.dev'), 'en');
+  await site.req('/api/settings', { cookie: bob, headers: { 'X-Lang': 'zh' } });
+  assert.equal(langOf('bob@test.dev'), 'zh');
+
+  // 从没访问过的账号：自动回复跟管理员语言
+  db.prepare(`UPDATE users SET lang = 'en' WHERE address = 'admin@test.dev'`).run();
+  db.prepare(`UPDATE users SET lang = '', ar_on = 1, ar_subject = '', ar_body = '' WHERE address = 'bob@test.dev'`).run();
+  await site.mail({ from: 'admin@test.dev', to: 'bob@test.dev', subject: 'Ping' });
+  const box = (await site.req('/api/messages?folder=inbox', { cookie: site.admin })).data;
+  assert.ok(JSON.stringify(box).includes('Auto-reply: Ping'));
+});
