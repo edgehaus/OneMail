@@ -1,0 +1,40 @@
+name: 问题反馈 / Bug report
+description: 功能不正常或报错 / Something doesn't work
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: 发生了什么 / What happened
+      description: 截图或报错信息会很有帮助 / Screenshots or error messages help
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤 / Steps to reproduce
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 版本 / Version
+      description: 见 package.json 或部署时的 Release / See package.json or the release you deployed
+      placeholder: v1.0.0
+  - type: dropdown
+    id: deploy
+    attributes:
+      label: 部署方式 / Deployment
+      options:
+        - 网页一键部署 / Deploy button
+        - 命令行 wrangler / Wrangler CLI
+        - 其他 / Other
+  - type: input
+    id: browser
+    attributes:
+      label: 浏览器 / Browser
+      placeholder: Chrome 130 / Safari 18 / iOS

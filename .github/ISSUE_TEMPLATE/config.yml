@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 部署文档 / Deploy guide
+    url: https://github.com/edgehaus/onemail#网页一键部署不用命令行
+    about: 先看看部署和常见问题 / Check the deploy guide and troubleshooting first

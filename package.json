@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
-    "test": "node --test \"test/*.test.mjs\""
+    "test": "node --test \"test/*.test.mjs\"",
+    "screenshots": "node scripts/screenshots.mjs"
   },
   "dependencies": {
     "postal-mime": "^2.4.0"
