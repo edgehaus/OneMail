@@ -10,7 +10,8 @@
   <a href="https://workers.cloudflare.com"><img src="https://img.shields.io/badge/Cloudflare-Workers-F38020?logo=cloudflare&logoColor=white" alt="Cloudflare Workers"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/edgehaus/onemail?color=4c1" alt="MIT"></a>
   <a href="https://github.com/edgehaus/onemail/stargazers"><img src="https://img.shields.io/github/stars/edgehaus/onemail?style=flat&logo=github" alt="Stars"></a>
-  <a href="https://github.com/edgehaus/onemail/commits/main"><img src="https://img.shields.io/github/last-commit/edgehaus/onemail" alt="Last commit"></a>
+  <a href="https://github.com/edgehaus/onemail/releases"><img src="https://img.shields.io/github/v/release/edgehaus/onemail" alt="Release"></a>
+  <a href="https://github.com/edgehaus/onemail/actions/workflows/test.yml"><img src="https://github.com/edgehaus/onemail/actions/workflows/test.yml/badge.svg" alt="Tests"></a>
 </p>
 
 <p>

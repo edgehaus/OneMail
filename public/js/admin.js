@@ -53,7 +53,7 @@ const ADMIN = {
         ${tile('24 小时收信', o.recv_24h)}
         ${tile('24 小时发信', o.sent_24h)}
         ${tile('存储', fmtSize(o.storage), `${o.messages} 封信`)}
-        ${tile('临时地址', o.temps, `别名与群组 ${o.aliases} 个`)}
+        ${tile('临时地址', o.temps, `别名与群组 ${o.aliases}`)}
         ${tile('7 天退信', o.rejects_7d)}
       </div>
       <div class="two">

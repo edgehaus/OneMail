@@ -435,6 +435,7 @@ button.primary:hover { background: var(--accent-hover); border-color: var(--acce
 .tile { display: grid; gap: var(--s1); padding: 20px var(--pad); }
 .tile .muted.sm { font-size: var(--fs-sm); line-height: var(--lh-sm); }
 .tile-v { font-size: var(--fs-num); line-height: var(--lh-num); font-weight: 600; font-variant-numeric: tabular-nums; }
+.tile-v + .muted.sm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .two { display: grid; grid-template-columns: 1.6fr 1fr; gap: var(--gap); }
 .bars { display: grid; grid-template-columns: repeat(14, 1fr); gap: 2px; align-items: end; height: 160px; border-bottom: 1px solid var(--line-soft); }
 .bar-col { position: relative; height: 100%; display: flex; align-items: flex-end; justify-content: center; outline: none; }
