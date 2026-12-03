@@ -87,6 +87,7 @@ const USER_COLUMNS = {
   tg_body: 'INTEGER NOT NULL DEFAULT 1',        // 推送时带正文摘要
   tg_bulk: 'INTEGER NOT NULL DEFAULT 0',        // 群发、通知类邮件也推送
   hook_url: "TEXT NOT NULL DEFAULT ''",         // Webhook 推送地址(Bark 等)
+  lang: "TEXT NOT NULL DEFAULT ''",             // 界面语言 zh / en:Telegram 推送、自动回复默认文字用
 };
 // 识别出的验证码
 const MSG_COLUMNS = { code: "TEXT NOT NULL DEFAULT ''" };

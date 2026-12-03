@@ -1,3 +1,5 @@
+import { L } from './lang.js';
+
 // Telegram 通知：新邮件推送到绑定的 Telegram 聊天。
 // 管理员在「管理中心 → 通知」填机器人 Token;每个人在「设置 → 通知」点链接跳到机器人完成绑定。
 // 不经过邮件路由，不用在 Cloudflare 验证任何地址，也不占发信额度。
@@ -11,7 +13,7 @@ export async function tgCall(token, method, payload) {
     });
     return await r.json().catch(() => ({ ok: false, description: `HTTP ${r.status}` }));
   } catch (e) {
-    return { ok: false, description: `连不上 Telegram:${e.message}` };
+    return { ok: false, description: `Cannot reach Telegram: ${e.message}` };
   }
 }
 
@@ -26,13 +28,14 @@ export function isBulk(p) {
 
 // u: 用户行(tg_chat、tg_body);info: { from:{name,address}, subject, snippet, attachments, rcpt, id }
 export async function tgNotify(env, u, info) {
+  const T = (zh, en) => L(u.lang, zh, en);
   const f = info.from || {};
-  const who = f.name ? `<b>${h(f.name)}</b> &lt;${h(f.address)}&gt;` : `<b>${h(f.address || '未知发件人')}</b>`;
-  const lines = [`📩 ${who}`, `收信：${h(info.rcpt)}`, '', `<b>${h(info.subject || '(无主题)')}</b>`];
+  const who = f.name ? `<b>${h(f.name)}</b> &lt;${h(f.address)}&gt;` : `<b>${h(f.address || T('未知发件人', 'Unknown sender'))}</b>`;
+  const lines = [`📩 ${who}`, `${T('收信：', 'To: ')}${h(info.rcpt)}`, '', `<b>${h(info.subject || T('(无主题)', '(no subject)'))}</b>`];
   // 验证码放在最前面，点一下即可复制
-  if (info.code) lines.unshift(`🔑 验证码 <code>${h(info.code)}</code>`, '');
+  if (info.code) lines.unshift(`🔑 ${T('验证码', 'Code')} <code>${h(info.code)}</code>`, '');
   if (u.tg_body && info.snippet) lines.push(h(info.snippet));
-  if (info.attachments) lines.push(`📎 ${info.attachments} 个附件`);
+  if (info.attachments) lines.push(`📎 ${T(`${info.attachments} 个附件`, `${info.attachments} attachment${info.attachments > 1 ? 's' : ''}`)}`);
   const payload = {
     chat_id: u.tg_chat,
     text: lines.join('\n').slice(0, 4000),
@@ -41,10 +44,10 @@ export async function tgNotify(env, u, info) {
   };
   // Telegram 的按钮链接必须是公网 https 地址
   if (info.id && /^https:\/\//.test(env.APP_URL || '')) {
-    payload.reply_markup = { inline_keyboard: [[{ text: '打开邮件', url: `${env.APP_URL}/#msg/${info.id}` }]] };
+    payload.reply_markup = { inline_keyboard: [[{ text: T('打开邮件', 'Open'), url: `${env.APP_URL}/#msg/${info.id}` }]] };
   }
   const j = await tgCall(env.TG_TOKEN, 'sendMessage', payload);
-  if (!j.ok) throw new Error(j.description || 'Telegram 发送失败');
+  if (!j.ok) throw new Error(j.description || 'Telegram send failed');
 }
 
 // 生成一次性绑定链接：t.me/机器人？start=随机码，15 分钟内有效
@@ -66,28 +69,34 @@ export async function tgWebhook(request, env) {
   const chat = String(msg.chat.id);
   const text = String(msg.text || '').trim();
   const reply = (t) => tgCall(env.TG_TOKEN, 'sendMessage', { chat_id: chat, text: t });
+  // 还不知道是哪个账号时，按 Telegram 客户端语言
+  let lg = /^zh/i.test(msg.from?.language_code || '') ? 'zh' : 'en';
+  const T = (zh, en) => L(lg, zh, en);
 
   const m = text.match(/^\/start(?:@\w+)?\s+([a-f0-9]{16,64})$/i);
   if (m) {
     const row = await env.DB.prepare('SELECT user_id, at FROM tg_links WHERE code = ?').bind(m[1]).first();
     await env.DB.prepare('DELETE FROM tg_links WHERE code = ? OR at < ?').bind(m[1], Date.now() - LINK_TTL).run();
     const u = row && row.at > Date.now() - LINK_TTL
-      ? await env.DB.prepare('SELECT id, address FROM users WHERE id = ?').bind(row.user_id).first()
+      ? await env.DB.prepare('SELECT id, address, lang FROM users WHERE id = ?').bind(row.user_id).first()
       : null;
-    if (!u) await reply('绑定链接已失效，请在 OneMail「设置 → 通知」中重新发起绑定。');
+    if (!u) await reply(T('绑定链接已失效，请在 OneMail「设置 → 通知」中重新发起绑定。', 'This link has expired. Start again from Settings → Notifications in OneMail.'));
     else {
+      if (u.lang) lg = u.lang;
       await env.DB.prepare('UPDATE users SET tg_chat = ? WHERE id = ?').bind(chat, u.id).run();
-      await reply(`已绑定 ${u.address}，新邮件将推送至此。\n发送 /stop 可解除绑定。`);
+      await reply(T(`已绑定 ${u.address}，新邮件将推送至此。\n发送 /stop 可解除绑定。`, `Linked to ${u.address}. New mail will appear here.\nSend /stop to unlink.`));
     }
-  } else if (/^\/stop/i.test(text)) {
-    const r = await env.DB.prepare("UPDATE users SET tg_chat = '' WHERE tg_chat = ?").bind(chat).run();
-    await reply(r.meta?.changes ? '已解除绑定，将不再推送新邮件。' : '当前 Telegram 账号未绑定邮箱。');
   } else {
-    const r = await env.DB.prepare('SELECT address FROM users WHERE tg_chat = ?').bind(chat).all();
-    const list = (r.results || []).map((x) => x.address);
-    await reply(list.length
-      ? `已绑定：${list.join('、')}\n发送 /stop 可解除绑定。`
-      : '请在 OneMail「设置 → 通知」中点击「绑定 Telegram」完成绑定。');
+    const rows = (await env.DB.prepare('SELECT address, lang FROM users WHERE tg_chat = ?').bind(chat).all()).results || [];
+    if (rows[0]?.lang) lg = rows[0].lang;
+    if (/^\/stop/i.test(text)) {
+      if (rows.length) await env.DB.prepare("UPDATE users SET tg_chat = '' WHERE tg_chat = ?").bind(chat).run();
+      await reply(rows.length ? T('已解除绑定，将不再推送新邮件。', 'Unlinked. You will no longer get new mail here.') : T('当前 Telegram 账号未绑定邮箱。', 'This Telegram account is not linked to a mailbox.'));
+    } else {
+      await reply(rows.length
+        ? T(`已绑定：${rows.map((x) => x.address).join('、')}\n发送 /stop 可解除绑定。`, `Linked: ${rows.map((x) => x.address).join(', ')}\nSend /stop to unlink.`)
+        : T('请在 OneMail「设置 → 通知」中点击「绑定 Telegram」完成绑定。', 'To link, open Settings → Notifications in OneMail and choose Link Telegram.'));
+    }
   }
   return new Response('ok');
 }

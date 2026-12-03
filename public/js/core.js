@@ -1,5 +1,5 @@
 // OneMail · 基础:DOM 工具、图标、状态、接口请求、提示、格式化、品牌
-import { isEn } from './i18n.js';
+import { isEn, lang } from './i18n.js';
 'use strict';
 // 登录凭证只在 https 下有效:用 http 打开时先跳到 https(本地开发除外)
 if (location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://' + location.host + location.pathname + location.search + location.hash);
@@ -112,7 +112,7 @@ const FOLDER_NAMES = { inbox: '收件箱', starred: '星标', sent: '已发送',
 const state = { me: null, folder: 'inbox', box: '', q: '', rcpt: '', items: [], cur: null, done: false };
 
 async function api(path, opts = {}) {
-  const o = { ...opts, headers: { ...(opts.headers || {}) } };
+  const o = { ...opts, headers: { 'X-Lang': lang, ...(opts.headers || {}) } };
   if (o.method && o.method !== 'GET') o.headers['X-Mail'] = '1';
   if (o.json !== undefined) { o.body = JSON.stringify(o.json); o.headers['Content-Type'] = 'application/json'; delete o.json; }
   const r = await fetch('/api' + path, o);

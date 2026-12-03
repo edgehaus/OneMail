@@ -65,7 +65,7 @@ export async function userFromToken(env, token) {
     return null;
   }
   if (!p.e || p.e < Date.now() / 1000) return null;
-  const user = await env.DB.prepare('SELECT id, address, name, is_admin, session_ver, disabled FROM users WHERE id = ?').bind(p.u).first();
+  const user = await env.DB.prepare('SELECT id, address, name, is_admin, session_ver, disabled, lang FROM users WHERE id = ?').bind(p.u).first();
   if (!user || user.session_ver !== p.v || user.disabled) return null;
   return user;
 }
@@ -82,7 +82,7 @@ export async function newApiToken() {
 export async function userFromApiToken(env, token) {
   const row = await env.DB.prepare('SELECT id, user_id, last_used FROM api_tokens WHERE hash = ?').bind(await sha256(token)).first();
   if (!row) return null;
-  const user = await env.DB.prepare('SELECT id, address, name, is_admin, session_ver, disabled FROM users WHERE id = ?').bind(row.user_id).first();
+  const user = await env.DB.prepare('SELECT id, address, name, is_admin, session_ver, disabled, lang FROM users WHERE id = ?').bind(row.user_id).first();
   if (!user || user.disabled) return null;
   // 最近使用时间:一分钟内不重复写
   if (Date.now() - row.last_used > 60000) await env.DB.prepare('UPDATE api_tokens SET last_used = ? WHERE id = ?').bind(Date.now(), row.id).run();

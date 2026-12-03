@@ -103,6 +103,12 @@ async function api(request, env, url) {
   if (!user) return err(bearer ? '令牌无效' : '未登录', 401);
   // 令牌不能管理令牌、改密码
   if (user.via_token && (path.startsWith('/tokens') || path === '/password')) return err('该操作需要登录网页', 403);
+  // 记下网页当前语言，推送和自动回复按它出文字
+  const xl = request.headers.get('X-Lang');
+  if (!user.via_token && (xl === 'zh' || xl === 'en') && user.lang !== xl) {
+    await env.DB.prepare('UPDATE users SET lang = ? WHERE id = ?').bind(xl, user.id).run();
+    user.lang = xl;
+  }
 
   // ---------- API 令牌 ----------
   if (path === '/tokens' && method === 'GET') {

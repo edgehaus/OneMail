@@ -4,6 +4,7 @@ import { saveSetting, getSetting } from './config.js';
 import { snippetOf, sendOut, subOwner } from './mail.js';
 import { hookPush } from './push.js';
 import { tgCall, tgLink } from './telegram.js';
+import { L } from './lang.js';
 import { checkToken, addDest, destStatus, destStatuses, resendDest } from './cfapi.js';
 
 const json = (data, status = 200) =>
@@ -315,9 +316,10 @@ export async function extra(path, method, request, env, user, url) {
     return json({ ok: true });
   }
   if (path === '/tg/test' && method === 'POST') {
-    const u = await env.DB.prepare('SELECT tg_chat FROM users WHERE id = ?').bind(user.id).first();
+    const u = await env.DB.prepare('SELECT tg_chat, lang FROM users WHERE id = ?').bind(user.id).first();
     if (!env.TG_TOKEN || !u?.tg_chat) return err('尚未绑定 Telegram');
-    const j = await tgCall(env.TG_TOKEN, 'sendMessage', { chat_id: u.tg_chat, text: `测试消息：${user.address} 的新邮件将推送至此。` });
+    const text = L(u.lang, `测试消息：${user.address} 的新邮件将推送至此。`, `Test message: new mail for ${user.address} will appear here.`);
+    const j = await tgCall(env.TG_TOKEN, 'sendMessage', { chat_id: u.tg_chat, text });
     if (!j.ok) return err(`发送失败：${j.description || ''}`);
     return json({ ok: true });
   }

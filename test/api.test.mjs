@@ -2,6 +2,7 @@
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeSite } from './helpers.mjs';
+import { saveSetting } from '../src/config.js';
 
 let site, amy;
 before(async () => {
@@ -77,4 +78,24 @@ test('概览只提示还没恢复的转发失败', async () => {
   assert.deepEqual(await broken(), ['out@gmail.test']);
   log('forward', '转发到 out@gmail.test', Date.now() - 1000);
   assert.deepEqual(await broken(), []);
+});
+
+test('网页语言为英文时，Telegram 推送和自动回复默认文字用英文', async () => {
+  await site.req('/api/settings', { cookie: amy, headers: { 'X-Lang': 'en' } });
+  const db = site.env.DB.db;
+  assert.equal(db.prepare(`SELECT lang FROM users WHERE address = 'amy@test.dev'`).get().lang, 'en');
+  db.prepare(`UPDATE users SET tg_chat = '42', ar_on = 1, ar_subject = '', ar_body = '' WHERE address = 'amy@test.dev'`).run();
+  await saveSetting(site.env, 'tg_token', 'x'); await saveSetting(site.env, 'tg_bot', 'bot');
+  const sent = [];
+  const real = globalThis.fetch;
+  globalThis.fetch = async (url, o) => { if (String(url).includes('api.telegram.org')) { sent.push(JSON.parse(o.body)); return new Response('{"ok":true}'); } return real(url, o); };
+  try {
+    await site.mail({ from: 'admin@test.dev', to: 'amy@test.dev', subject: 'Lunch?', text: 'Your code is 123456' });
+  } finally { globalThis.fetch = real; await saveSetting(site.env, 'tg_token', ''); }
+  assert.equal(sent.length, 1);
+  assert.match(sent[0].text, /To: amy@test\.dev/);
+  assert.doesNotMatch(sent[0].text, /[一-鿿]/);
+  const box = (await site.req('/api/messages?folder=inbox', { cookie: site.admin })).data;
+  const list = box.messages || box.items || box;
+  assert.ok(JSON.stringify(list).includes('Auto-reply: Lunch?'), '自动回复主题应为英文');
 });
